@@ -7,13 +7,13 @@ import {rngFrom,tileHash} from '../utils/random.js';
 import {T,BIOMES,worldName} from './biomes.js';
 import {canPlace} from './placement.js';
 
-export const DEFAULT_SETTINGS={size:64,biome:'forest',genType:'island',islandSize:65,variation:55,waterLevel:42,vegetation:55,rocks:35,randomness:50,preset:''};
+export const DEFAULT_SETTINGS={size:64,biome:'forest',genType:'island',islandSize:65,variation:55,waterLevel:42,vegetation:64,rocks:35,randomness:50,preset:''};
 
 export const PRESETS={
  forgotten:{name:'Forgotten Island',desc:'Quiet shores, old stones',settings:{biome:'forest',genType:'island',islandSize:60,variation:58,waterLevel:44,vegetation:66,rocks:34,randomness:62}},
  whispering:{name:'Whispering Woods',desc:'Deep forest, mushrooms, clearings',settings:{biome:'forest',genType:'forest',islandSize:78,variation:62,waterLevel:36,vegetation:94,rocks:26,randomness:58}},
  tropical:{name:'Tropical Escape',desc:'Palms, turquoise shallows',settings:{biome:'tropical',genType:'archipelago',islandSize:58,variation:48,waterLevel:46,vegetation:74,rocks:14,randomness:50}},
- frozen:{name:'Frozen Frontier',desc:'Ice, snow pines, hard rock',settings:{biome:'snow',genType:'continent',islandSize:80,variation:58,waterLevel:38,vegetation:55,rocks:55,randomness:50}},
+ frozen:{name:'Frozen Frontier',desc:'Ice, snow pines, hard rock',settings:{biome:'snow',genType:'continent',islandSize:80,variation:58,waterLevel:38,vegetation:64,rocks:55,randomness:50}},
  oasis:{name:'Desert Oasis',desc:'Dunes around rare water',settings:{biome:'desert',genType:'lake',islandSize:76,variation:44,waterLevel:52,vegetation:40,rocks:42,randomness:45}},
  valley:{name:'Lost Valley',desc:'Mountains ring a green valley',settings:{biome:'plains',genType:'mountain',islandSize:82,variation:70,waterLevel:34,vegetation:58,rocks:76,randomness:55}},
  volcanic:{name:'Volcanic Haven',desc:'Ash, lava pools, charred trees',settings:{biome:'volcanic',genType:'mountain',islandSize:72,variation:72,waterLevel:44,vegetation:22,rocks:70,randomness:65}},
@@ -108,9 +108,9 @@ export function generateWorld(seed,settings){
   const clearing=fbm(clearN,x*freq*1.7+30,y*freq*1.7+30,2)*0.5+0.5; // open areas
   const r=tileHash(x,y,seed+'obj');
   const treeP=(
-    t===T.FOREST?0.42+cluster*0.66:
-    t===T.DARKGRASS?cluster*0.55:
-    t===T.GRASS?cluster*0.30:
+    t===T.FOREST?0.55+cluster*0.78:
+    t===T.DARKGRASS?0.12+cluster*0.72:
+    t===T.GRASS?cluster*0.44:
     (s.biome==='desert'&&t===T.SAND)?0.10:
     (s.biome==='snow'&&t===T.SNOW)?cluster*0.30:
     (s.biome==='volcanic'&&(t===T.ROCK||t===T.DIRT))?0.10:0
@@ -118,8 +118,8 @@ export function generateWorld(seed,settings){
   if(r<treeP){place('tree',x,y);continue}
   const r2=tileHash(x,y,seed+'obj2');
   if((t===T.ROCK||t===T.MOUNTAIN)&&r2<0.34*rockD+0.04)place('rock',x,y);
-  else if((t===T.GRASS||t===T.DARKGRASS)&&s.biome!=='desert'&&s.biome!=='volcanic'&&clearing>0.55&&r2>0.93)place('flower',x,y);
-  else if((t===T.GRASS||t===T.DARKGRASS||t===T.FOREST)&&r2>0.90&&r2<=0.93)place('bush',x,y);
+  else if((t===T.GRASS||t===T.DARKGRASS)&&s.biome!=='desert'&&s.biome!=='volcanic'&&clearing>0.5&&r2>0.90)place('flower',x,y);
+  else if((t===T.GRASS||t===T.DARKGRASS||t===T.FOREST)&&r2>0.86&&r2<=0.90)place('bush',x,y);
   else if(t===T.FOREST&&r2>0.86&&r2<=0.89)place(r2>0.875?'log':'mushroom',x,y);
   else if(t===T.SAND&&s.biome==='desert'&&r2>0.94)place('rock',x,y);
   else if(t===T.SNOW&&r2>0.95)place('rock',x,y);
