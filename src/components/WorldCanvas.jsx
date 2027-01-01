@@ -1,6 +1,7 @@
 import {useEffect,useRef,useCallback} from 'react';
 import {useStore} from '../store/worldStore.js';
-import {renderWorld,drawTile,drawObject} from '../engine/renderer.js';
+import {renderWorld,drawTile,drawObject,drawPeak} from '../engine/renderer.js';
+import {canStand,drawCharacter,nearestInteractable,discoveryAt,INTERACTABLES} from '../explore/explore.js';
 import {T} from '../engine/biomes.js';
 
 export const TIME_TINT={morning:'rgba(255,214,150,.10)',afternoon:'rgba(0,0,0,0)',sunset:'rgba(255,120,60,.22)',night:'rgba(10,16,60,.42)'};
@@ -9,6 +10,8 @@ export default function WorldCanvas(){
  const ref=useRef(null),wrapRef=useRef(null);
  const view=useRef({scale:1,ox:0,oy:0,fit:1});
  const pointers=useRef(new Map());const drag=useRef(null);const painting=useRef(false);
+ const keys=useRef(new Set());const joy=useRef({x:0,y:0});const target=useRef(null);
+ const playerRef=useRef(null);const lastStep=useRef(0);
  const world=useStore(s=>s.world),tool=useStore(s=>s.tool),grid=useStore(s=>s.grid);
  const stateRef=useRef({});stateRef.current={world,tool,grid};
 
@@ -21,7 +24,38 @@ export default function WorldCanvas(){
  useEffect(()=>{ // render loop
   let raf,frame=0;const c=ref.current,ctx=c.getContext('2d');
   const particles=Array.from({length:140},(_,i)=>({x:Math.random(),y:Math.random(),s:0.5+Math.random()}));
-  const draw=()=>{frame++;const {world:w,grid:g}=stateRef.current;const dpr=Math.min(2,devicePixelRatio||1);
+  const leaves=Array.from({length:36},(_,i)=>({x:Math.random(),y:Math.random(),s:0.4+Math.random(),ph:Math.random()*9}));
+  let lastT=performance.now();
+  const draw=(now)=>{frame++;const dt=Math.min(0.05,(now-lastT)/1000||0.016);lastT=now;
+   const {world:w,grid:g}=stateRef.current;const st=useStore.getState();
+   // ---- explore movement (keys / joystick / tap target), collision, camera
+   if(st.mode==='explore'){
+    if(!playerRef.current)playerRef.current={...(st.player||{x:w.size/2,y:w.size/2,dir:'down'}),moving:false};
+    const pl=playerRef.current;let dx=joy.current.x,dy=joy.current.y;
+    if(keys.current.has('a')||keys.current.has('arrowleft'))dx-=1;
+    if(keys.current.has('d')||keys.current.has('arrowright'))dx+=1;
+    if(keys.current.has('w')||keys.current.has('arrowup'))dy-=1;
+    if(keys.current.has('s')||keys.current.has('arrowdown'))dy+=1;
+    if(!dx&&!dy&&target.current){const tx=target.current.x-pl.x,ty=target.current.y-pl.y;
+     if(Math.hypot(tx,ty)<0.18)target.current=null;else{dx=tx;dy=ty}}
+    const len=Math.hypot(dx,dy);pl.moving=len>0.12;
+    if(pl.moving){dx/=len;dy/=len;const sp=4.6*dt;
+     if(Math.abs(dx)>Math.abs(dy))pl.dir=dx>0?'right':'left';else pl.dir=dy>0?'down':'up';
+     if(canStand(w,pl.x+dx*sp,pl.y))pl.x+=dx*sp;else target.current=null;
+     if(canStand(w,pl.x,pl.y+dy*sp))pl.y+=dy*sp;else target.current=null;
+     if(frame-lastStep.current>22){lastStep.current=frame;dispatchEvent(new CustomEvent('seedisle-sfx',{detail:'step'}))}
+     if(frame%6===0)st.setPlayer({x:pl.x,y:pl.y,dir:pl.dir});
+    }
+    // camera follows, clamped so world covers viewport where possible
+    const v0=view.current,r0=wrapRef.current.getBoundingClientRect();
+    const wantX=r0.width/2-pl.x*v0.scale,wantY=r0.height/2-pl.y*v0.scale;
+    v0.ox+=(wantX-v0.ox)*Math.min(1,dt*7);v0.oy+=(wantY-v0.oy)*Math.min(1,dt*7);
+    if(frame%10===0){
+     const disc=discoveryAt(w,pl.x,pl.y);if(disc)st.markDiscovery(disc.id);
+     const near=nearestInteractable(w,pl.x,pl.y);
+     st.setNearby(near?{type:near.type,x:near.x,y:near.y,...INTERACTABLES[near.type]}:null);
+    }
+   } else playerRef.current=null;const dpr=Math.min(2,devicePixelRatio||1);
    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.imageSmoothingEnabled=false;
    ctx.fillStyle=w.biome==='volcanic'?'#2a1a20':w.biome==='desert'?'#0e4a63':'#0d3a5c';ctx.fillRect(0,0,c.width/dpr,c.height/dpr);
    ctx.fillStyle='rgba(255,255,255,.10)';for(let i=0;i<260;i++){const px=((i*137)%Math.max(1,c.width/dpr)),py=((i*89)%Math.max(1,c.height/dpr));ctx.fillRect(px,py,5,2)}
@@ -35,7 +69,20 @@ export default function WorldCanvas(){
    ctx.drawImage(draw.cache.off,0,0,w.size,w.size);
    const sel=useStore.getState().selected;
    if(sel){ctx.strokeStyle='#8BCF8A';ctx.lineWidth=2/v.scale;ctx.strokeRect(sel.x,sel.y,1,1)}
+   if(st.mode==='explore'&&playerRef.current){const pl=playerRef.current;
+    drawCharacter(ctx,pl.x,pl.y,1,pl.dir,frame,pl.moving);
+    // y-sort: objects/peaks south of player draw over the character
+    for(let yy=Math.floor(pl.y);yy<w.size;yy++)for(let xx=0;xx<w.size;xx++)
+     if(w.terrain[yy*w.size+xx]===7)drawPeak(ctx,xx,yy,1,w.biome,w.seed);
+    for(const o of w.objects)if(o.y>=Math.floor(pl.y))drawObject(ctx,o,1,w.biome,w.time,animate?frame:0);
+   }
    ctx.setTransform(dpr,0,0,dpr,0,0);
+   // falling leaves in green biomes
+   if(animate&&['forest','plains','tropical'].includes(w.biome)&&w.weather!=='rain'&&w.weather!=='snow'){
+    const W=c.width/dpr,H=c.height/dpr;ctx.fillStyle='rgba(155,214,94,.75)';
+    for(const lf of leaves){lf.y+=0.0016*lf.s;lf.x+=Math.sin(frame/40+lf.ph)*0.0007+0.0004;
+     if(lf.y>1){lf.y=-0.02;lf.x=Math.random()}if(lf.x>1)lf.x=0;
+     ctx.fillRect(lf.x*W,lf.y*H,4,3)}}
    ctx.fillStyle=TIME_TINT[w.time]||'transparent';ctx.fillRect(0,0,c.width/dpr,c.height/dpr);
    if(w.weather==='cloudy'){ctx.fillStyle='rgba(120,130,145,.20)';ctx.fillRect(0,0,c.width/dpr,c.height/dpr)}
    if(w.weather==='rain'||w.weather==='snow'){const W=c.width/dpr,H=c.height/dpr;
@@ -64,6 +111,7 @@ export default function WorldCanvas(){
  const onPointerDown=e=>{ref.current.setPointerCapture(e.pointerId);pointers.current.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(pointers.current.size===2){const p=[...pointers.current.values()];drag.current={pinch:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y),scale:view.current.scale};return}
   const s=useStore.getState();
+  if(s.mode==='explore'){const t=toTile(e);target.current={x:t.x+0.5,y:t.y+0.5};return}
   if(s.tool==='select'||e.button===1||e.shiftKey){drag.current={x:e.clientX,y:e.clientY,ox:view.current.ox,oy:view.current.oy,moved:false};const t=toTile(e);if(s.tool==='select')applyTool(t.x,t.y,true)}
   else{painting.current=true;const t=toTile(e);applyTool(t.x,t.y,true)}
  };
@@ -76,8 +124,22 @@ export default function WorldCanvas(){
  const zoomAt=(cx,cy,newScale)=>{const r=ref.current.getBoundingClientRect();const v=view.current;const clamped=Math.max(v.fit*0.5,Math.min(v.fit*14,newScale));const wx=(cx-r.left-v.ox)/v.scale,wy=(cy-r.top-v.oy)/v.scale;v.scale=clamped;v.ox=cx-r.left-wx*clamped;v.oy=cy-r.top-wy*clamped};
  const zoomBy=f=>{const r=ref.current.getBoundingClientRect();zoomAt(r.left+r.width/2,r.top+r.height/2,view.current.scale*f)};
  useEffect(()=>{const h=e=>{if(e.detail==='in')zoomBy(1.3);if(e.detail==='out')zoomBy(1/1.3);if(e.detail==='fit'){view.current.init=false;fit()}};addEventListener('seedisle-zoom',h);return()=>removeEventListener('seedisle-zoom',h)},[fit]);
+ useEffect(()=>{const down=e=>{if(useStore.getState().mode!=='explore')return;
+   const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright'].includes(k)){keys.current.add(k);target.current=null;e.preventDefault()}};
+  const up=e=>keys.current.delete(e.key.toLowerCase());
+  const joyH=e=>{joy.current=e.detail;if(e.detail.x||e.detail.y)target.current=null};
+  const intH=()=>{const st2=useStore.getState();if(st2.nearby){st2.toastMsg(st2.nearby.title+' — '+st2.nearby.desc);
+   dispatchEvent(new CustomEvent('seedisle-sfx',{detail:'interact'}))}};
+  addEventListener('keydown',down);addEventListener('keyup',up);
+  addEventListener('seedisle-joy',joyH);addEventListener('seedisle-interact',intH);
+  return()=>{removeEventListener('keydown',down);removeEventListener('keyup',up);
+   removeEventListener('seedisle-joy',joyH);removeEventListener('seedisle-interact',intH)}},[]);
+ const mode=useStore(s=>s.mode);
+ useEffect(()=>{if(mode==='explore'){const v=view.current;v.scale=Math.max(v.scale,v.fit*3.4)}
+  else{view.current.init=false;fit()}},[mode,fit]);
  const onWheel=e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,view.current.scale*(e.deltaY<0?1.12:1/1.12))};
 
+ if(typeof window!=='undefined')window.__seedisle={store:useStore,getPlayer:()=>playerRef.current,view:view.current};
  return <div ref={wrapRef} className="absolute inset-0 overflow-hidden">
   <canvas ref={ref} data-testid="world-canvas" className="touch-none cursor-crosshair" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={endPointer} onPointerCancel={endPointer} onWheel={onWheel}/>
  </div>;

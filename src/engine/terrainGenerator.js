@@ -9,13 +9,14 @@ import {T,BIOMES,worldName} from './biomes.js';
 export const DEFAULT_SETTINGS={size:64,biome:'forest',genType:'island',islandSize:65,variation:55,waterLevel:42,vegetation:55,rocks:35,randomness:50,preset:''};
 
 export const PRESETS={
- peaceful:{name:'Peaceful Island',desc:'Gentle shores, small village',settings:{biome:'plains',genType:'island',islandSize:62,variation:38,waterLevel:40,vegetation:45,rocks:18,randomness:35}},
- wilderness:{name:'Dense Wilderness',desc:'Deep forest, few clearings',settings:{biome:'forest',genType:'forest',islandSize:78,variation:62,waterLevel:36,vegetation:92,rocks:30,randomness:60}},
- valley:{name:'Forgotten Valley',desc:'Mountains ring a green valley',settings:{biome:'forest',genType:'mountain',islandSize:82,variation:70,waterLevel:34,vegetation:62,rocks:78,randomness:55}},
- tropical:{name:'Tropical Paradise',desc:'Palms, turquoise shallows',settings:{biome:'tropical',genType:'archipelago',islandSize:58,variation:48,waterLevel:46,vegetation:72,rocks:14,randomness:50}},
+ forgotten:{name:'Forgotten Island',desc:'Quiet shores, old stones',settings:{biome:'forest',genType:'island',islandSize:60,variation:58,waterLevel:44,vegetation:66,rocks:34,randomness:62}},
+ whispering:{name:'Whispering Woods',desc:'Deep forest, mushrooms, clearings',settings:{biome:'forest',genType:'forest',islandSize:78,variation:62,waterLevel:36,vegetation:94,rocks:26,randomness:58}},
+ tropical:{name:'Tropical Escape',desc:'Palms, turquoise shallows',settings:{biome:'tropical',genType:'archipelago',islandSize:58,variation:48,waterLevel:46,vegetation:74,rocks:14,randomness:50}},
  frozen:{name:'Frozen Frontier',desc:'Ice, snow pines, hard rock',settings:{biome:'snow',genType:'continent',islandSize:80,variation:58,waterLevel:38,vegetation:55,rocks:55,randomness:50}},
- oasis:{name:'Desert Oasis',desc:'Dunes around rare water',settings:{biome:'desert',genType:'lake',islandSize:76,variation:44,waterLevel:52,vegetation:38,rocks:42,randomness:45}},
- volcanic:{name:'Volcanic Lands',desc:'Ash, lava pools, charred trees',settings:{biome:'volcanic',genType:'mountain',islandSize:72,variation:72,waterLevel:44,vegetation:22,rocks:70,randomness:65}},
+ oasis:{name:'Desert Oasis',desc:'Dunes around rare water',settings:{biome:'desert',genType:'lake',islandSize:76,variation:44,waterLevel:52,vegetation:40,rocks:42,randomness:45}},
+ valley:{name:'Lost Valley',desc:'Mountains ring a green valley',settings:{biome:'plains',genType:'mountain',islandSize:82,variation:70,waterLevel:34,vegetation:58,rocks:76,randomness:55}},
+ volcanic:{name:'Volcanic Haven',desc:'Ash, lava pools, charred trees',settings:{biome:'volcanic',genType:'mountain',islandSize:72,variation:72,waterLevel:44,vegetation:22,rocks:70,randomness:65}},
+ archipelago:{name:'Endless Archipelago',desc:'Islet after islet after islet',settings:{biome:'tropical',genType:'archipelago',islandSize:46,variation:66,waterLevel:52,vegetation:62,rocks:20,randomness:72}},
 };
 
 export function generateWorld(seed,settings){
@@ -23,12 +24,12 @@ export function generateWorld(seed,settings){
  const rng=rngFrom(seed+'|'+s.biome+'|'+s.genType);
  const elevN=createNoise2D(rngFrom(seed+'elev')),moistN=createNoise2D(rngFrom(seed+'moist'));
  const warpN=createNoise2D(rngFrom(seed+'warp')),detailN=createNoise2D(rngFrom(seed+'detail'));
- const forestN=createNoise2D(rngFrom(seed+'forest')),clearN=createNoise2D(rngFrom(seed+'clear'));
+ const forestN=createNoise2D(rngFrom(seed+'forest')),clearN=createNoise2D(rngFrom(seed+'clear')),tempN=createNoise2D(rngFrom(seed+'temp'));
  const cx=(rngFrom(seed+'cx')()-0.5)*0.16,cy=(rngFrom(seed+'cy')()-0.5)*0.16;
  const freq=(2.0+s.variation/24)/n;
  const fallPow=s.genType==='continent'?0.7:s.genType==='archipelago'?0.45:1.55;
  const islandR=0.48+s.islandSize/100*0.62;
- const elev=new Float32Array(n*n),moist=new Float32Array(n*n);
+ const elev=new Float32Array(n*n),moist=new Float32Array(n*n),temp=new Float32Array(n*n);
  const fbm=(noise,x,y,oct=4)=>{let e=0,amp=1,f=1,norm=0;for(let o=0;o<oct;o++){e+=noise(x*f,y*f)*amp;norm+=amp;amp*=0.5;f*=2.1}return e/norm};
 
  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
@@ -46,6 +47,7 @@ export function generateWorld(seed,settings){
   e+=detailN(x*0.32,y*0.32)*0.028*(s.randomness/50);
   elev[y*n+x]=e;
   moist[y*n+x]=fbm(moistN,x*freq*1.25,y*freq*1.25,3)*0.5+0.5;
+  temp[y*n+x]=Math.max(0,Math.min(1,(fbm(tempN,x*freq*0.9+70,y*freq*0.9+70,3)*0.5+0.5)*0.72+(1-y/n)*0.28-e*0.22));
  }
  const sea=0.30+s.waterLevel/100*0.34;
  const terrain=new Array(n*n);
@@ -55,11 +57,11 @@ export function generateWorld(seed,settings){
   else if(e<sea-0.055)t=T.DEEP;
   else if(e<sea)t=(s.biome==='snow'&&tileHash(x,y,seed+'ice')>0.55)?T.ICE:T.WATER;
   else if(e<sea+0.032)t=T.SAND;
-  else if(e>sea+0.74)t=s.biome==='volcanic'?T.MOUNTAIN:T.SNOW;
+  else if(e>sea+0.74)t=s.biome==='volcanic'?T.MOUNTAIN:(temp[i]<0.62?T.SNOW:T.ROCK);
   else if(e>sea+0.60)t=T.MOUNTAIN;
   else if(e>sea+0.48)t=T.ROCK;
   else if(s.biome==='desert')t=e<sea+0.20?T.SAND:(m>0.80?T.GRASS:m>0.68?T.DIRT:T.SAND);
-  else if(s.biome==='snow')t=m>0.52?T.DARKGRASS:T.SNOW;
+  else if(s.biome==='snow')t=temp[i]>0.66&&m>0.5?T.GRASS:(m>0.52?T.DARKGRASS:T.SNOW);
   else if(s.biome==='volcanic')t=m>0.6?T.DIRT:T.ROCK;
   else if(m>0.60||(s.genType==='forest'&&m>0.42))t=T.FOREST;
   else if(m>0.44)t=T.DARKGRASS;
@@ -163,8 +165,34 @@ export function generateWorld(seed,settings){
    }
   }
  }
+ // ---- landmarks, signs, rare flower + discovery points
+ const discoveries=[];
+ const freeLand=(pred)=>{for(let k=0;k<900;k++){const x=2+Math.floor(rng()*(n-4)),y=2+Math.floor(rng()*(n-4));
+   if(!occupied.has(y*n+x)&&pred(x,y,terrain[y*n+x]))return[x,y]}return null};
+ const signSpot=vx>=0?freeLand((x,y,t)=>Math.abs(x-vx)<=5&&Math.abs(y-vy)<=5&&(t===T.DIRT||t===T.GRASS)):null;
+ if(signSpot)place('sign',signSpot[0],signSpot[1]);
+ const rareSpot=freeLand((x,y,t)=>(t===T.FOREST||t===T.DARKGRASS||t===T.GRASS)&&elev[y*n+x]>sea+0.06);
+ if(rareSpot){place('rareflower',rareSpot[0],rareSpot[1]);
+  discoveries.push({id:'rare-flower',title:'Rare moonbloom',desc:'You found the pale flower that only opens on this island.',x:rareSpot[0],y:rareSpot[1],found:false})}
+ const stoneSpot=freeLand((x,y,t)=>(t===T.GRASS||t===T.DARKGRASS||t===T.ROCK||t===T.SNOW)&&elev[y*n+x]>sea+0.10);
+ if(stoneSpot){place('landmark',stoneSpot[0],stoneSpot[1]);
+  discoveries.push({id:'stone-circle',title:'Old stone circle',desc:'Mossy stones, older than the village. The air feels still here.',x:stoneSpot[0],y:stoneSpot[1],found:false})}
+ let peak=null,peakE=-1;
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(terrain[y*n+x]===T.MOUNTAIN&&elev[y*n+x]>peakE){peakE=elev[y*n+x];peak=[x,y]}
+ if(peak)discoveries.push({id:'peak',title:'The high peak',desc:'From here the whole island fits in one look. Wind, gulls, silence.',x:peak[0],y:peak[1],found:false});
+ // hidden clearing: grass ringed by forest, far from village
+ const clearSpot=freeLand((x,y,t)=>t===T.GRASS&&(vx<0||Math.hypot(x-vx,y-vy)>n*0.22));
+ if(clearSpot)discoveries.push({id:'clearing',title:'Hidden clearing',desc:'Sunlight pools here and the forest noise drops away.',x:clearSpot[0],y:clearSpot[1],found:false});
+ // small satellite island: land far from centre
+ let islet=null;
+ for(let y=1;y<n-1&&!islet;y++)for(let x=1;x<n-1;x++){
+  const t=terrain[y*n+x];if(t===T.WATER||t===T.DEEP||t===T.LAVA)continue;
+  if(Math.hypot(x/n-0.5,y/n-0.5)>0.40){islet=[x,y];break}}
+ if(islet)discoveries.push({id:'islet',title:'Little sister isle',desc:'A scrap of land that refused to join the main island.',x:islet[0],y:islet[1],found:false});
+ const lh=objects.find(o=>o.type==='lighthouse');
+ if(lh)discoveries.push({id:'lighthouse',title:'The lighthouse',desc:'You reached the light at the edge of the island.',x:lh.x,y:lh.y,found:false});
  return {seed:String(seed),name:worldName(rngFrom(seed+'name')),size:n,biome:s.biome,genType:s.genType,
-  settings:s,terrain,objects,time:'afternoon',weather:'clear'};
+  settings:s,terrain,objects,discoveries,time:'afternoon',weather:'clear'};
 }
 export function worldHash(w){let h=0;for(let i=0;i<w.terrain.length;i++)h=(Math.imul(h^w.terrain[i]+i,2654435761))>>>0;
  for(const o of w.objects)h=(Math.imul(h^(o.x*131+o.y*17+o.type.length),2654435761))>>>0;return h.toString(16)}

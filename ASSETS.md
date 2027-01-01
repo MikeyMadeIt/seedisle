@@ -20,3 +20,10 @@ flower patches, mushrooms, logs, grass tufts, houses, lighthouse, market
 stall) in one original 16x16 top-down style, y-sorted render layers.
 Kenney Tiny Town (CC0) remains the evaluated external pack; download still
 blocked from build environment, so no external files shipped.
+
+Ultimate upgrade 2027-01-01: original code-drawn character sprite sheet
+(4 directions, idle + walk frames, src/explore/explore.js), sign / rare
+moonbloom / stone-circle landmark sprites, procedural WebAudio ambience
+and SFX synthesized in code (src/audio/ambience.js, no audio files).
+Kenney Tiny Town (CC0) remains evaluated; download still blocked from the
+build environment, so no external art/audio files are shipped.

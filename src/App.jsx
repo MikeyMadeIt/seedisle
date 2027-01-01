@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {Dices,Save,Download,Copy,Search,Trash2,FolderOpen,CopyPlus,Pencil,Home as HomeIcon,Sparkles,LayoutGrid,Info as InfoIcon,ZoomIn,ZoomOut,Maximize,Grid3x3,Undo2,Redo2,MousePointer2,Paintbrush,Eraser,Waves,Settings2,X,Check,Sun,CloudRain,CloudSnow,Cloud,Sunrise,Sunset,Moon,SunDim,Menu,ArrowLeft,Share2} from 'lucide-react';
+import {Dices,Save,Download,Copy,Search,Trash2,FolderOpen,CopyPlus,Pencil,Home as HomeIcon,Sparkles,LayoutGrid,Info as InfoIcon,ZoomIn,ZoomOut,Maximize,Grid3x3,Undo2,Redo2,MousePointer2,Paintbrush,Eraser,Waves,Settings2,X,Check,Sun,CloudRain,CloudSnow,Cloud,Sunrise,Sunset,Moon,SunDim,Menu,ArrowLeft,Share2,Footprints,Hammer,BookOpen,Volume2,VolumeX,Upload,FileJson,ImagePlus,Wand2,Hand} from 'lucide-react';
 import {useStore} from './store/worldStore.js';
 import WorldCanvas,{zoomEvent} from './components/WorldCanvas.jsx';
 import {BIOMES,GEN_TYPES,TERRAIN_NAMES,T} from './engine/biomes.js';
@@ -7,6 +7,8 @@ import {generateWorld,PRESETS} from './engine/terrainGenerator.js';
 import {thumbnail,drawTile,drawObject} from './engine/renderer.js';
 import {exportPNG} from './utils/export.js';
 import {randomSeed} from './utils/random.js';
+import {downloadJSON,parseWorldJSON,exportInfoCard} from './utils/worldData.js';
+import {ambience} from './audio/ambience.js';
 
 export function LogoMark({size=38}){return <img src="/logo.svg" width={size} height={size} alt="" aria-hidden className="pix border-[3px] border-[#06090d] shadow-[3px_3px_0_rgba(0,0,0,.5)] [image-rendering:pixelated]"/>}
 function Wordmark({small}){return <span className="flex items-center gap-2.5 min-w-0"><LogoMark size={small?34:42}/>
@@ -75,7 +77,7 @@ function Home(){const setView=useStore(s=>s.setView),saved=useStore(s=>s.saved),
       <span className="block font-silk text-[11px] text-[#a9b4ac]">seed #{w.seed}</span></span></button>)}</div></>}
    <div className="grid sm:grid-cols-3 gap-3 sm:gap-4 mt-12">
     {[['01 · GROW','Pick a biome and a seed. Simplex-noise terrain grows a unique island — rivers, forests, villages and all.'],
-      ['02 · SHAPE','Paint terrain, plant trees, raise houses. Change the time, call the rain. Undo anything.'],
+      ['02 · EXPLORE','Walk your island as a tiny explorer. Find the stone circle, the moonbloom, the high peak.'],
       ['03 · KEEP','Save worlds in your browser, share the seed link, export a crisp PNG for your wallpaper.']].map(([t,d])=>
      <div key={t} className="panel-solid pix p-5"><h3 className="font-pixel text-[11px] text-[#9bd65e]">{t}</h3>
       <p className="text-[17px] leading-snug text-[#d8dfd2] mt-3">{d}</p></div>)}
@@ -103,6 +105,23 @@ function EnvControls(){const world=useStore(s=>s.world),setEnv=useStore(s=>s.set
   <input type="checkbox" className="pcheck" checked={animate} onChange={toggleAnimate}/>
   Animated water &amp; trees</label></div>}
 
+function AudioControls(){const prefs=useStore(s=>s.prefs),setPrefs=useStore(s=>s.setPrefs),world=useStore(s=>s.world);
+ const apply=patch=>{const next={...prefs,...patch};setPrefs(patch);ambience.setPrefs(next);
+  if(next.audioOn){ambience.start(next);ambience.setScene(world.biome,world.weather)}};
+ return <div><p className="plabel">Ambience &amp; sound</p>
+  <button className={`pbtn pix w-full mt-2.5 ${prefs.audioOn?'on':''}`}
+   onClick={()=>apply({audioOn:!prefs.audioOn})}>{prefs.audioOn?<Volume2 size={16}/>:<VolumeX size={16}/>}
+   {prefs.audioOn?'Ambience on':'Turn ambience on'}</button>
+  <label className="block mt-3"><span className="flex justify-between font-silk text-[13px]"><span>Master volume</span><span className="text-[#9bd65e]">{Math.round(prefs.volume*100)}</span></span>
+   <input type="range" min={0} max={100} value={Math.round(prefs.volume*100)} aria-label="Master volume"
+    onChange={e=>apply({volume:+e.target.value/100})}/></label>
+  <div className="flex gap-5 mt-1">
+   <label className="flex items-center gap-2 font-silk text-[13px] cursor-pointer">
+    <input type="checkbox" className="pcheck" checked={prefs.ambient} onChange={e=>apply({ambient:e.target.checked})}/>Ambient</label>
+   <label className="flex items-center gap-2 font-silk text-[13px] cursor-pointer">
+    <input type="checkbox" className="pcheck" checked={prefs.sfx} onChange={e=>apply({sfx:e.target.checked})}/>Sound effects</label>
+  </div><p className="font-silk text-[11px] text-[#a9b4ac] mt-2">Procedural ocean, wind and rain. Never autoplays.</p></div>}
+
 function GeneratePanel({onDone}){const settings=useStore(s=>s.settings),update=useStore(s=>s.updateSettings),world=useStore(s=>s.world);
  const [seedInput,setSeedInput]=useState(world.seed);useEffect(()=>setSeedInput(world.seed),[world.seed]);
  const regen=patch=>{const s=useStore.getState();s.generate(s.world.seed,{...s.settings,...patch})};
@@ -125,8 +144,9 @@ function GeneratePanel({onDone}){const settings=useStore(s=>s.settings),update=u
    <Slider name="Island size" k="islandSize"/><Slider name="Terrain complexity" k="variation"/><Slider name="Water level" k="waterLevel"/>
    <Slider name="Vegetation" k="vegetation"/><Slider name="Mountain density" k="rocks"/><Slider name="Randomness" k="randomness"/>
    <button className="pbtn primary pix w-full !min-h-[48px]" onClick={()=>{useStore.getState().generate(world.seed);onDone?.()}}><Sparkles size={16}/>Generate world</button>
-   <button className="pbtn pix w-full" onClick={()=>{useStore.getState().generate();onDone?.()}}><Dices size={16}/>Random seed</button></div>
-  <EnvControls/>
+   <button className="pbtn pix w-full" onClick={()=>{useStore.getState().generate();onDone?.()}}><Dices size={16}/>Random seed</button>
+   <button className="pbtn pix w-full" onClick={()=>{useStore.getState().surprise();onDone?.()}}><Wand2 size={16}/>Surprise me</button></div>
+  <EnvControls/><AudioControls/>
  </div>}
 
 function Modal({title,onClose,children,wide}){useEffect(()=>{const h=e=>e.key==='Escape'&&onClose();addEventListener('keydown',h);return()=>removeEventListener('keydown',h)},[onClose]);
@@ -137,11 +157,40 @@ function Modal({title,onClose,children,wide}){useEffect(()=>{const h=e=>e.key===
     <button className="pbtn pix !px-2 !min-h-[36px]" onClick={onClose} aria-label="Close"><X size={15}/></button></div>
    <div className="p-4">{children}</div></div></div>}
 
+function ExploreDock({nearby}){
+ const joyRef=useRef(null);const [knob,setKnob]=useState({x:0,y:0});
+ const send=(dx,dy)=>dispatchEvent(new CustomEvent('seedisle-joy',{detail:{x:dx,y:dy}}));
+ const onMove=e=>{const r=joyRef.current.getBoundingClientRect();
+  let dx=(e.clientX-(r.left+r.width/2))/(r.width/2),dy=(e.clientY-(r.top+r.height/2))/(r.height/2);
+  const l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l}setKnob({x:dx,y:dy});send(dx,dy)};
+ const end=()=>{setKnob({x:0,y:0});send(0,0)};
+ return <div className="absolute bottom-3 sm:bottom-5 inset-x-0 z-20 pointer-events-none">
+  {nearby&&<div className="panel pix px-3.5 py-2.5 mx-auto w-fit max-w-[92vw] mb-3 anim-pop pointer-events-auto text-center">
+   <p className="font-silk text-[13px] text-[#9bd65e]">{nearby.title}</p>
+   <p className="text-[16px] leading-snug text-[#e6ecdd]">{nearby.desc}</p></div>}
+  <div className="flex items-end justify-between px-3 sm:px-6">
+   <div ref={joyRef} role="application" aria-label="Virtual joystick"
+    className="panel pix w-[118px] h-[118px] relative pointer-events-auto touch-none select-none"
+    onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);onMove(e)}}
+    onPointerMove={e=>{if(e.buttons)onMove(e)}} onPointerUp={end} onPointerCancel={end}>
+    <span className="absolute left-1/2 top-1/2 w-11 h-11 -ml-[22px] -mt-[22px] bg-[#9bd65e] border-[3px] border-[#06090d] pix"
+     style={{transform:`translate(${knob.x*30}px,${knob.y*30}px)`}}/>
+    <span className="absolute inset-x-0 -bottom-6 text-center font-silk text-[10px] text-[#d8dfd2] drop-shadow-[1px_1px_0_#000]">move</span>
+   </div>
+   <div className="flex flex-col items-center gap-2 pointer-events-auto">
+    <span className="pchip pix hidden sm:block">WASD / arrows · tap to walk · E interact</span>
+    <button className="pbtn primary pix !min-h-[56px] !px-5 !text-[14px]" disabled={!nearby}
+     onClick={()=>dispatchEvent(new CustomEvent('seedisle-interact'))}><Hand size={18}/>Interact</button>
+   </div>
+  </div></div>}
+
 function Generator(){const world=useStore(s=>s.world),tool=useStore(s=>s.tool),setTool=useStore(s=>s.setTool);
  const grid=useStore(s=>s.grid),toggleGrid=useStore(s=>s.toggleGrid),brushTerrain=useStore(s=>s.brushTerrain),setBrush=useStore(s=>s.setBrushTerrain);
  const brushSize=useStore(s=>s.brushSize),setBrushSize=useStore(s=>s.setBrushSize),rotation=useStore(s=>s.rotation),selected=useStore(s=>s.selected),dirty=useStore(s=>s.dirty);
  const setView=useStore(s=>s.setView),exportOpts=useStore(s=>s.exportOpts),setExportOpts=useStore(s=>s.setExportOpts);
  const [modal,setModal]=useState(null);const [cursor,setCursor]=useState(null);const [loading,setLoading]=useState(false);
+ const mode=useStore(s=>s.mode),nearby=useStore(s=>s.nearby);
+ const found=(world.discoveries||[]).filter(d=>d.found).length,totalDisc=(world.discoveries||[]).length;
  const prevSeed=useRef(world.seed);
  useEffect(()=>{if(prevSeed.current!==world.seed){prevSeed.current=world.seed;setLoading(true);const t=setTimeout(()=>setLoading(false),450);return()=>clearTimeout(t)}},[world.seed]);
  useEffect(()=>{const h=e=>setCursor(e.detail);addEventListener('seedisle-cursor',h);return()=>removeEventListener('seedisle-cursor',h)},[]);
@@ -160,9 +209,14 @@ function Generator(){const world=useStore(s=>s.world),tool=useStore(s=>s.tool),s
     <p className="font-silk text-[11px] text-[#a9b4ac] truncate">seed #{world.seed} · {BIOMES[world.biome].name}{dirty?' · unsaved':''}</p>
    </div></div>
   {/* top-center info (desktop) */}
-  <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 hidden lg:flex gap-1.5">
-   <span className="pchip pix">{world.size}×{world.size} tiles</span><span className="pchip pix">{world.objects.length} objects</span>
-   <span className="pchip pix capitalize">{world.time} · {world.weather}</span></div>
+  <div className="absolute top-[74px] sm:top-4 left-1/2 -translate-x-1/2 z-20 flex gap-1.5 panel pix p-1.5">
+   <button onClick={()=>useStore.getState().setMode('creator')} data-tip="Creator mode" aria-label="Creator mode"
+    className={`pbtn pix !min-h-[40px] !px-3 ${mode==='creator'?'on':''}`}><Hammer size={15}/><span className="hidden sm:inline">Create</span></button>
+   <button onClick={()=>useStore.getState().setMode('explore')} data-tip="Explore mode — walk your island" aria-label="Explore mode"
+    className={`pbtn pix !min-h-[40px] !px-3 ${mode==='explore'?'on':''}`}><Footprints size={15}/><span className="hidden sm:inline">Explore</span></button>
+   <button onClick={()=>setModal('journal')} data-tip="Discovery journal" aria-label="Discovery journal"
+    className="pbtn pix !min-h-[40px] !px-3"><BookOpen size={15}/>{found}/{totalDisc}</button>
+  </div>
   {/* top-right actions */}
   <div className="absolute top-2.5 right-2.5 sm:top-4 sm:right-4 z-20 flex gap-2">
    <button className="pbtn pix !px-3 max-sm:!hidden" data-tip="New random world" aria-label="New random world" onClick={()=>useStore.getState().generate()}><Dices size={17}/><span className="hidden xl:inline">Random</span></button>
@@ -172,11 +226,11 @@ function Generator(){const world=useStore(s=>s.world),tool=useStore(s=>s.tool),s
    <button className="pbtn pix !px-3" data-tip="Menu" aria-label="Menu" onClick={()=>setModal('menu')}><Menu size={17}/></button>
   </div>
   {/* left tools (desktop) */}
-  <div className="absolute left-4 top-1/2 -translate-y-1/2 z-20 hidden md:flex flex-col gap-1.5 panel pix p-1.5">
+  {mode==='creator'&&<div className="absolute left-4 top-1/2 -translate-y-1/2 z-20 hidden md:flex flex-col gap-1.5 panel pix p-1.5">
    {TOOLS.slice(0,3).map(toolBtn)}
    <div className="h-[3px] bg-[#06090d] mx-1 my-0.5"/>
    {TOOLS.slice(3).map(toolBtn)}
-  </div>
+  </div>}
   {/* right zoom stack */}
   <div className="absolute right-2.5 sm:right-4 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-1.5 panel pix p-1.5">
    <button className="pbtn pix !p-2 w-[42px]" data-tip="Zoom in (+)" onClick={()=>zoomEvent('in')} aria-label="Zoom in"><ZoomIn size={17}/></button>
@@ -188,7 +242,8 @@ function Generator(){const world=useStore(s=>s.world),tool=useStore(s=>s.tool),s
    <button className="pbtn pix !p-2 w-[42px]" data-tip="Redo (Ctrl+Shift+Z)" onClick={()=>useStore.getState().redo()} aria-label="Redo"><Redo2 size={17}/></button>
   </div>
   {/* contextual bottom bar */}
-  <div className="absolute bottom-2.5 sm:bottom-4 left-1/2 -translate-x-1/2 z-20 w-[calc(100vw-16px)] sm:w-auto max-w-[860px]">
+  {mode==='explore'&&<ExploreDock nearby={nearby}/>}
+  {mode==='creator'&&<div className="absolute bottom-2.5 sm:bottom-4 left-1/2 -translate-x-1/2 z-20 w-[calc(100vw-16px)] sm:w-auto max-w-[860px]">
    {selected&&<div className="panel pix px-3 py-2 mb-2 mx-auto w-fit font-silk text-[12px] anim-pop">
     {selected.type?`${selected.type} · tile ${selected.x}, ${selected.y}`:`${TERRAIN_NAMES[selected.terrain]} · tile ${selected.x}, ${selected.y}`}
     <button className="ml-2 text-[#a9b4ac] hover:text-white" onClick={()=>useStore.getState().select(null)} aria-label="Close selection"><X size={13}/></button></div>}
@@ -214,19 +269,32 @@ function Generator(){const world=useStore(s=>s.world),tool=useStore(s=>s.tool),s
      {tool==='select'&&<span className="font-silk text-[12px] text-[#a9b4ac]">drag to pan · tap a tile to inspect</span>}
      <span className="font-silk text-[11px] text-[#a9b4ac] ml-auto hidden md:inline">
       zoom {cursor?cursor.zoom+'%':'100%'} · {cursor&&cursor.x>=0&&cursor.y>=0&&cursor.x<world.size&&cursor.y<world.size?`${cursor.x}, ${cursor.y}`:'—, —'} · grid {grid?'on':'off'}</span>
-    </div></div></div>
+    </div></div></div>}
   {loading&&<div className="absolute inset-0 z-30 grid place-items-center bg-[#0a0e13]/45 pointer-events-none">
    <div className="panel pix px-5 py-4 text-center anim-pop"><div className="flex gap-1.5 justify-center">
     {[0,1,2,3,4].map(i=><span key={i} className="loadblock w-3.5 h-3.5 bg-[#9bd65e] border-2 border-[#06090d]" style={{animationDelay:(i*0.12)+'s'}}/>)}</div>
     <p className="font-pixel text-[10px] mt-3">GROWING {world.name.toUpperCase()}</p></div></div>}
   {modal==='settings'&&<Modal title="WORLD SETTINGS" wide onClose={()=>setModal(null)}><GeneratePanel onDone={()=>setModal(null)}/></Modal>}
-  {modal==='export'&&<Modal title="EXPORT PNG" onClose={()=>setModal(null)}>
+  {modal==='export'&&<Modal title="EXPORT & SHARE" onClose={()=>setModal(null)}>
    <div className="flex justify-center mb-4"><img src={thumbnail(world,256)} alt="" className="w-44 h-44 pix border-[3px] border-[#06090d] [image-rendering:pixelated]"/></div>
    <label className="flex items-center gap-2.5 font-silk text-[13px]"><input type="checkbox" className="pcheck" checked={exportOpts.grid} onChange={e=>setExportOpts({grid:e.target.checked})}/>Include grid</label>
    <label className="flex items-center gap-2.5 font-silk text-[13px] mt-3"><input type="checkbox" className="pcheck" checked={exportOpts.caption} onChange={e=>setExportOpts({caption:e.target.checked})}/>Name + seed caption</label>
    <button className="pbtn primary pix w-full mt-5 !min-h-[48px]" onClick={()=>{exportPNG(world,exportOpts);useStore.getState().toastMsg('PNG exported');setModal(null)}}><Download size={16}/>Download PNG</button>
+   <label className="flex items-center gap-2.5 font-silk text-[13px] mt-3"><input type="checkbox" className="pcheck" checked={exportOpts.hiRes} onChange={e=>setExportOpts({hiRes:e.target.checked})}/>High resolution</label>
+   <label className="flex items-center gap-2.5 font-silk text-[13px] mt-3"><input type="checkbox" className="pcheck" checked={exportOpts.labels} onChange={e=>setExportOpts({labels:e.target.checked})}/>Discovery labels</label>
+   <button className="pbtn pix w-full mt-2" onClick={()=>{exportInfoCard(world);useStore.getState().toastMsg('Info card exported')}}><ImagePlus size={15}/>Export info card</button>
+   <button className="pbtn pix w-full mt-2" onClick={()=>{downloadJSON(world);useStore.getState().toastMsg('World data exported')}}><FileJson size={15}/>Export world data (JSON)</button>
    <button className="pbtn pix w-full mt-2" onClick={()=>{navigator.clipboard?.writeText(location.origin+location.pathname+'?seed='+world.seed);useStore.getState().toastMsg('Seed link copied')}}><Share2 size={15}/>Copy seed link</button>
   </Modal>}
+  {modal==='journal'&&<Modal title="DISCOVERY JOURNAL" onClose={()=>setModal(null)}>
+   <p className="font-silk text-[12px] text-[#a9b4ac]">Walk in Explore mode. {found} of {totalDisc} found on {world.name}.</p>
+   <div className="grid gap-2 mt-4">{(world.discoveries||[]).map(d=>
+    <div key={d.id} className={`pix border-[3px] border-[#06090d] p-3 ${d.found?'bg-[#1d2b1e]':'bg-[#10141b] opacity-70'}`}>
+     <p className="font-silk text-[14px]">{d.found?'★ ':'☆ '}{d.found?d.title:'Undiscovered'}</p>
+     <p className="text-[16px] text-[#c8d2c2] leading-snug mt-1">{d.found?d.desc:'Somewhere on this island…'}</p>
+    </div>)}
+   {totalDisc===0&&<p className="text-[17px]">No discoveries on this world yet. Generate a new island.</p>}
+   </div></Modal>}
   {modal==='menu'&&<Modal title="MENU" onClose={()=>setModal(null)}>
    <div className="grid gap-2">
     {[['home','Home',HomeIcon],['myworlds','My Worlds',LayoutGrid],['about','About',InfoIcon]].map(([v,n,Icon])=>
@@ -245,7 +313,12 @@ function MyWorlds(){const saved=useStore(s=>s.saved),openWorld=useStore(s=>s.ope
   <div className="max-w-[1200px] mx-auto">
   <div className="flex flex-wrap items-center gap-3"><div><p className="plabel">Your collection</p>
    <h1 className="font-pixel text-[18px] sm:text-[22px] mt-2.5">My Worlds</h1></div>
-   <div className="relative ml-auto w-full sm:w-72"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#a9b4ac]"/>
+   <label className="pbtn pix cursor-pointer ml-auto"><Upload size={15}/>Import
+    <input type="file" accept="application/json,.json" className="hidden" onChange={async e=>{
+     const f=e.target.files?.[0];if(!f)return;
+     try{useStore.getState().importWorld(parseWorldJSON(await f.text()))}
+     catch(err){useStore.getState().toastMsg('Import failed: '+err.message)}e.target.value=''}}/></label>
+   <div className="relative w-full sm:w-72"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#a9b4ac]"/>
    <input className="pinput pix !pl-9" placeholder="Search name or seed" value={q} onChange={e=>setQ(e.target.value)}/></div></div>
   {saved.length===0?<div className="panel-solid pix mt-10 p-8 sm:p-12 text-center max-w-[560px] mx-auto anim-pop">
    <div className="flex justify-center"><LogoMark size={64}/></div>
@@ -292,12 +365,16 @@ function Info({kind}){const setView=useStore(s=>s.setView);const pages={
    </div></div></main>}
 
 export default function App(){const view=useStore(s=>s.view),setView=useStore(s=>s.setView),toast=useStore(s=>s.toast);
+ useEffect(()=>{const h=e=>ambience.sfx(e.detail);addEventListener('seedisle-sfx',h);
+  const unsub=useStore.subscribe((s,prev)=>{if(s.world.biome!==prev.world.biome||s.world.weather!==prev.world.weather)
+   ambience.setScene(s.world.biome,s.world.weather)});
+  return()=>{removeEventListener('seedisle-sfx',h);unsub()}},[]);
  useEffect(()=>{const h=e=>{const s=useStore.getState();const tag=document.activeElement?.tagName;const typing=tag==='INPUT'||tag==='SELECT'||tag==='TEXTAREA';
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();s.saveCurrent()}
   else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?s.redo():s.undo()}
   else if(typing)return;
   else if(e.key==='+'||e.key==='=')zoomEvent('in');else if(e.key==='-')zoomEvent('out');
-  else if(e.key.toLowerCase()==='g')s.toggleGrid();else if(e.key.toLowerCase()==='e')s.setTool('eraser');
+  else if(e.key.toLowerCase()==='g')s.toggleGrid();else if(e.key.toLowerCase()==='e'){if(s.mode==='explore')dispatchEvent(new CustomEvent('seedisle-interact'));else s.setTool('eraser')}
   else if(e.key.toLowerCase()==='b')s.setTool('brush');else if(e.key.toLowerCase()==='v')s.setTool('select');else if(e.key.toLowerCase()==='r')s.rotate()};
   addEventListener('keydown',h);return()=>removeEventListener('keydown',h)},[]);
  const bottom=[['home','Home',HomeIcon],['generator','Create',Sparkles],['myworlds','Worlds',LayoutGrid],['about','About',InfoIcon]];

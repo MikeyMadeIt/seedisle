@@ -8,7 +8,7 @@ Live: https://seedisle.vercel.app
 
 ## World presets
 
-Peaceful Island, Dense Wilderness, Forgotten Valley, Tropical Paradise, Frozen Frontier, Desert Oasis and Volcanic Lands — each changes real generation parameters (biome, type, island size, variation, water, vegetation, rocks). Animated water/trees can be toggled in World settings; object placement supports rotation (R).
+Forgotten Island, Whispering Woods, Tropical Escape, Frozen Frontier, Desert Oasis, Lost Valley, Volcanic Haven and Endless Archipelago, plus a Surprise-me random world — each changes real generation parameters (biome, type, island size, variation, water, vegetation, rocks). Animated water/trees can be toggled in World settings; object placement supports rotation (R).
 
 ## Features
 - Seeded procedural generation (simplex noise): deep water, water, sand, grass, forest, rock, mountain, snow, lava, ice; rivers flow downhill
@@ -18,7 +18,9 @@ Peaceful Island, Dense Wilderness, Forgotten Valley, Tropical Paradise, Frozen F
 - Editor: select/pan, terrain brush, eraser, plant trees/flowers, place rocks/houses, paint water; undo/redo
 - Time of day (morning/afternoon/sunset/night) + weather (clear/cloudy/rain/snow)
 - My Worlds: save, rename, duplicate, delete, search — localStorage, no account
-- Export crisp PNG (optional grid + name/seed caption), share seed links (`?seed=777`)
+- **Explore Mode**: walk your island as a pixel explorer (WASD/arrows, tap-to-walk, mobile joystick), collision, camera follow, interact with signs/landmarks/structures, discovery journal (rare moonbloom, stone circle, high peak, hidden clearing, sister isle, lighthouse) saved with each world
+- Optional procedural ambience (ocean/wind/rain/forest) + SFX, master volume, never autoplays
+- Export crisp PNG / hi-res / info card / world-data JSON (+ import), optional grid, labels and caption; share seed links (`?seed=777`)
 - Zoom/pan/pinch, grid toggle, keyboard shortcuts (Ctrl+S, Ctrl+Z, G, B, E, +/−)
 
 ## Run
@@ -32,7 +34,7 @@ npm run build   # production build to dist/
 Vercel: import this repo, framework preset Vite, build `npm run build`, output `dist`.
 
 ## Structure
-`src/engine` generation + rendering · `src/store` Zustand state · `src/components` canvas · `src/utils` seed/storage/export
+`src/engine` generation + rendering · `src/explore` character/collision/discoveries · `src/audio` procedural ambience · `src/store` Zustand state · `src/components` canvas · `src/utils` seed/storage/export/import
 
 ## Credits
-Built by Michael with AI assistance. Sprites original code-drawn pixel art — see ASSETS.md. Inter + Press Start 2P (OFL), Lucide icons (ISC), React/Vite/Tailwind/simplex-noise/Zustand (MIT).
+Built by Michael with AI assistance. Sprites original code-drawn pixel art — see ASSETS.md. Pixelify Sans + Press Start 2P + Silkscreen (OFL), Lucide icons (ISC), React/Vite/Tailwind/simplex-noise/Zustand (MIT).
