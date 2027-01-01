@@ -3,7 +3,7 @@ import {Dices,Save,Download,Copy,Search,Trash2,FolderOpen,CopyPlus,Pencil,Home a
 import {useStore} from './store/worldStore.js';
 import WorldCanvas,{zoomEvent} from './components/WorldCanvas.jsx';
 import {BIOMES,GEN_TYPES,TERRAIN_NAMES,T} from './engine/biomes.js';
-import {generateWorld} from './engine/terrainGenerator.js';
+import {generateWorld,PRESETS} from './engine/terrainGenerator.js';
 import {thumbnail,drawTile,drawObject} from './engine/renderer.js';
 import {exportPNG} from './utils/export.js';
 import {randomSeed} from './utils/random.js';
@@ -96,13 +96,20 @@ function EnvControls(){const world=useStore(s=>s.world),setEnv=useStore(s=>s.set
  const weathers=[['clear',Sun,'Clear'],['cloudy',Cloud,'Cloudy'],['rain',CloudRain,'Rain'],['snow',CloudSnow,'Snow']];
  const row=(items,key)=><div className="grid grid-cols-4 gap-1.5 mt-2">{items.map(([v,Icon,n])=>
   <button key={v} data-tip={n} onClick={()=>setEnv({[key]:v})} className={`pbtn pix !px-1 flex-col !gap-1 !min-h-[52px] !text-[11px] ${world[key]===v?'on':''}`}><Icon size={17}/>{n}</button>)}</div>;
+ const animate=useStore(s=>s.animate),toggleAnimate=useStore(s=>s.toggleAnimate);
  return <div className="space-y-4"><div><p className="plabel">Time of day</p>{row(times,'time')}</div>
- <div><p className="plabel">Weather</p>{row(weathers,'weather')}</div></div>}
+ <div><p className="plabel">Weather</p>{row(weathers,'weather')}</div>
+ <label className="flex items-center gap-2.5 font-silk text-[13px] cursor-pointer">
+  <input type="checkbox" className="pcheck" checked={animate} onChange={toggleAnimate}/>
+  Animated water &amp; trees</label></div>}
 
 function GeneratePanel({onDone}){const settings=useStore(s=>s.settings),update=useStore(s=>s.updateSettings),world=useStore(s=>s.world);
  const [seedInput,setSeedInput]=useState(world.seed);useEffect(()=>setSeedInput(world.seed),[world.seed]);
  const regen=patch=>{const s=useStore.getState();s.generate(s.world.seed,{...s.settings,...patch})};
  return <div className="space-y-5">
+  <div><p className="plabel">World presets</p><div className="grid grid-cols-2 gap-1.5 mt-2.5">{Object.entries(PRESETS).map(([k,pr])=>
+   <button key={k} data-tip={pr.desc} onClick={()=>{const st=useStore.getState();st.generate(st.world.seed,{...st.settings,...pr.settings,preset:k});onDone?.()}}
+    className={`pbtn pix justify-start !text-[12px] ${settings.preset===k?'on':''}`}>{pr.name}</button>)}</div></div>
   <div><p className="plabel">Seed</p><div className="flex gap-2 mt-2.5">
    <input className="pinput pix" value={seedInput} onChange={e=>setSeedInput(e.target.value)}
     onKeyDown={e=>{if(e.key==='Enter'){useStore.getState().generate(seedInput.trim()||randomSeed());onDone?.()}}} aria-label="World seed"/>
@@ -132,7 +139,7 @@ function Modal({title,onClose,children,wide}){useEffect(()=>{const h=e=>e.key===
 
 function Generator(){const world=useStore(s=>s.world),tool=useStore(s=>s.tool),setTool=useStore(s=>s.setTool);
  const grid=useStore(s=>s.grid),toggleGrid=useStore(s=>s.toggleGrid),brushTerrain=useStore(s=>s.brushTerrain),setBrush=useStore(s=>s.setBrushTerrain);
- const brushSize=useStore(s=>s.brushSize),setBrushSize=useStore(s=>s.setBrushSize),selected=useStore(s=>s.selected),dirty=useStore(s=>s.dirty);
+ const brushSize=useStore(s=>s.brushSize),setBrushSize=useStore(s=>s.setBrushSize),rotation=useStore(s=>s.rotation),selected=useStore(s=>s.selected),dirty=useStore(s=>s.dirty);
  const setView=useStore(s=>s.setView),exportOpts=useStore(s=>s.exportOpts),setExportOpts=useStore(s=>s.setExportOpts);
  const [modal,setModal]=useState(null);const [cursor,setCursor]=useState(null);const [loading,setLoading]=useState(false);
  const prevSeed=useRef(world.seed);
@@ -198,7 +205,12 @@ function Generator(){const world=useStore(s=>s.world),tool=useStore(s=>s.tool),s
      {(tool==='brush'||tool==='eraser'||tool==='water')&&<div className="flex items-center gap-1">
        <span className="font-silk text-[11px] text-[#a9b4ac]">brush</span>
        {[1,2,3].map(n=><button key={n} onClick={()=>setBrushSize(n)} className={`pbtn pix !px-2.5 !min-h-[34px] ${brushSize===n?'on':''}`}>{n}</button>)}</div>}
-     {['tree','rock','flower','structure'].includes(tool)&&<span className="font-silk text-[12px] text-[#a9b4ac]">tap a tile to place · eraser removes</span>}
+     {['tree','rock','flower','structure'].includes(tool)&&<>
+       <span className="pix border-[3px] border-[#9bd65e] shrink-0" data-tip="Placement preview">
+        <SpriteIcon kind={tool==='structure'?'house':tool} biome={world.biome}/></span>
+       <button className="pbtn pix !px-2.5 !min-h-[36px]" data-tip="Rotate / flip placement (R)"
+        onClick={()=>useStore.getState().rotate()}>Rotate {rotation*90}°</button>
+       <span className="font-silk text-[12px] text-[#a9b4ac] hidden sm:inline">tap a tile to place</span></>}
      {tool==='select'&&<span className="font-silk text-[12px] text-[#a9b4ac]">drag to pan · tap a tile to inspect</span>}
      <span className="font-silk text-[11px] text-[#a9b4ac] ml-auto hidden md:inline">
       zoom {cursor?cursor.zoom+'%':'100%'} · {cursor&&cursor.x>=0&&cursor.y>=0&&cursor.x<world.size&&cursor.y<world.size?`${cursor.x}, ${cursor.y}`:'—, —'} · grid {grid?'on':'off'}</span>
@@ -286,7 +298,7 @@ export default function App(){const view=useStore(s=>s.view),setView=useStore(s=
   else if(typing)return;
   else if(e.key==='+'||e.key==='=')zoomEvent('in');else if(e.key==='-')zoomEvent('out');
   else if(e.key.toLowerCase()==='g')s.toggleGrid();else if(e.key.toLowerCase()==='e')s.setTool('eraser');
-  else if(e.key.toLowerCase()==='b')s.setTool('brush');else if(e.key.toLowerCase()==='v')s.setTool('select')};
+  else if(e.key.toLowerCase()==='b')s.setTool('brush');else if(e.key.toLowerCase()==='v')s.setTool('select');else if(e.key.toLowerCase()==='r')s.rotate()};
   addEventListener('keydown',h);return()=>removeEventListener('keydown',h)},[]);
  const bottom=[['home','Home',HomeIcon],['generator','Create',Sparkles],['myworlds','Worlds',LayoutGrid],['about','About',InfoIcon]];
  const inEditor=view==='generator';

@@ -27,10 +27,10 @@ export default function WorldCanvas(){
    ctx.fillStyle='rgba(255,255,255,.10)';for(let i=0;i<260;i++){const px=((i*137)%Math.max(1,c.width/dpr)),py=((i*89)%Math.max(1,c.height/dpr));ctx.fillRect(px,py,5,2)}
    const v=view.current;ctx.translate(v.ox,v.oy);ctx.scale(v.scale,v.scale);
    // render world at 16px/tile into cached offscreen, redrawn when world/frame-bucket changes
-   const bucket=Math.floor(frame/14);
-   if(!draw.cache||draw.cache.w!==w||draw.cache.bucket!==bucket||draw.cache.grid!==g){
+   const animate=useStore.getState().animate;const bucket=animate?Math.floor(frame/14):0;
+   if(!draw.cache||draw.cache.w!==w||draw.cache.bucket!==bucket||draw.cache.grid!==g||draw.cache.animate!==animate){
     const off=document.createElement('canvas');off.width=off.height=w.size*16;const octx=off.getContext('2d');
-    renderWorld(octx,w,16,{grid:g,frame:frame});draw.cache={w,bucket,grid:g,off};
+    renderWorld(octx,w,16,{grid:g,frame:animate?frame:30,animate});draw.cache={w,bucket,grid:g,off,animate};
    }
    ctx.drawImage(draw.cache.off,0,0,w.size,w.size);
    const sel=useStore.getState().selected;
@@ -58,7 +58,7 @@ export default function WorldCanvas(){
    if(s.tool==='brush'){terrain[yy*n+xx]=s.brushTerrain}
    else if(s.tool==='eraser'){if(objects.some(o=>o.x===xx&&o.y===yy))removeAt();else terrain[yy*n+xx]=T.GRASS}
    else if(s.tool==='water'){terrain[yy*n+xx]=T.WATER;removeAt()}
-   else{const type={tree:'tree',rock:'rock',flower:'flower',structure:'house'}[s.tool];if(type){removeAt();objects.push({id:type+'-'+xx+'-'+yy+'-'+Date.now(),type,x:xx,y:yy,v:Math.floor(Math.random()*3)})}}}
+   else{const type={tree:'tree',rock:'rock',flower:'flower',structure:'house'}[s.tool];if(type){removeAt();objects.push({id:type+'-'+xx+'-'+yy+'-'+Date.now(),type,x:xx,y:yy,v:Math.floor(Math.random()*3),r:s.rotation||0})}}}
   s.applyEdit(terrain,objects);
  };
  const onPointerDown=e=>{ref.current.setPointerCapture(e.pointerId);pointers.current.set(e.pointerId,{x:e.clientX,y:e.clientY});

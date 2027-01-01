@@ -6,6 +6,10 @@ Generate tiny pixel-art worlds from a seed. Every refresh grows another little u
 
 Live: https://seedisle.vercel.app
 
+## World presets
+
+Peaceful Island, Dense Wilderness, Forgotten Valley, Tropical Paradise, Frozen Frontier, Desert Oasis and Volcanic Lands — each changes real generation parameters (biome, type, island size, variation, water, vegetation, rocks). Animated water/trees can be toggled in World settings; object placement supports rotation (R).
+
 ## Features
 - Seeded procedural generation (simplex noise): deep water, water, sand, grass, forest, rock, mountain, snow, lava, ice; rivers flow downhill
 - 6 biomes: Forest, Desert, Snow, Tropical, Plains, Volcanic

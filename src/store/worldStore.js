@@ -4,14 +4,17 @@ import {randomSeed} from '../utils/random.js';
 import {loadWorlds,saveWorlds} from '../utils/storage.js';
 import {thumbnail} from '../engine/renderer.js';
 
-const urlSeed=new URLSearchParams(location.search).get('seed');
-const initSeed=urlSeed||randomSeed();
+const qp=new URLSearchParams(location.search);
+const initSeed=qp.get('seed')||randomSeed();
+const initSettings={...DEFAULT_SETTINGS,
+ ...(qp.get('biome')?{biome:qp.get('biome')}:{}),
+ ...(qp.get('type')?{genType:qp.get('type')}:{})};
 export const useStore=create((set,get)=>({
- view:'home', world:generateWorld(initSeed,DEFAULT_SETTINGS), settings:{...DEFAULT_SETTINGS},
- tool:'select', brushTerrain:3, brushSize:1, grid:false, toast:'', saved:loadWorlds(), dirty:false,
+ view:qp.get('view')||'home', world:generateWorld(initSeed,initSettings), settings:initSettings,
+ tool:'select', brushTerrain:3, brushSize:1, grid:false, animate:true, rotation:0, toast:'', saved:loadWorlds(), dirty:false,
  history:[], future:[], selected:null, exportOpts:{grid:false,caption:true},
  setView:v=>set({view:v}), setTool:t=>set({tool:t}), setBrushTerrain:t=>set({brushTerrain:t}), setBrushSize:n=>set({brushSize:n}),
- toggleGrid:()=>set(s=>({grid:!s.grid})),
+ toggleGrid:()=>set(s=>({grid:!s.grid})), toggleAnimate:()=>set(s=>({animate:!s.animate})), rotate:()=>set(s=>({rotation:(s.rotation+1)%4})),
  toastMsg:m=>{set({toast:m});setTimeout(()=>{if(get().toast===m)set({toast:''})},2600)},
  generate:(seed,settings)=>{const sd=seed||randomSeed();const st=settings||get().settings;const w=generateWorld(sd,st);set({world:w,settings:st,history:[],future:[],dirty:false,selected:null});history.replaceState(null,'',`?seed=${encodeURIComponent(sd)}`);get().toastMsg(`Grew ${w.name} · Seed #${sd}`)},
  updateSettings:patch=>set(s=>({settings:{...s.settings,...patch}})),

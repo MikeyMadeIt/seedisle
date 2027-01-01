@@ -10,3 +10,13 @@ Fonts: Pixelify Sans + Press Start 2P + Silkscreen via Google Fonts (SIL OFL 1.1
 
 Redesign 2027-01-01: Kenney Tiny Town download re-attempted, still blocked from build environment (HTML instead of zip); shipped art remains the original unified 16x16 set, enhanced with shoreline foam, cliff shadows and sprite drop shadows.
 Libraries: React, Vite, Tailwind CSS, simplex-noise, Zustand (all MIT).
+
+World-quality round 2027-01-01: tileset rebuilt with per-terrain variants
+(grass/dark/light/flower/stone, deep/shallow/coastal/river water, clean/wet
+sand, dirt/path/cracked, rock strata/cliffs/snow peaks), neighbor autotiling
+(shoreline foam, dithered transitions, inner corners, cliff faces), detailed
+sprites (layered pine/palm/cactus/dead/round trees, bushes, faceted rocks,
+flower patches, mushrooms, logs, grass tufts, houses, lighthouse, market
+stall) in one original 16x16 top-down style, y-sorted render layers.
+Kenney Tiny Town (CC0) remains the evaluated external pack; download still
+blocked from build environment, so no external files shipped.
