@@ -48,7 +48,7 @@ function TopNav(){const view=useStore(s=>s.view),setView=useStore(s=>s.setView);
  const nav=[['generator','Create',Sparkles],['explore','Explore',Compass],['myworlds','My Worlds',LayoutGrid],['about','How It Works',InfoIcon],['settings','Settings',Settings2]];
  const go=v=>{setMenu(false);setView(v)};
  return <header className="fixed top-0 inset-x-0 z-40">
-  <div className="flex items-center gap-2 px-2.5 sm:px-5 py-2.5 sm:py-3.5 bg-[linear-gradient(180deg,rgba(10,14,19,.88),rgba(10,14,19,.55)_70%,transparent)]">
+  <div className="flex items-center gap-2 px-2.5 sm:px-5 py-2.5 sm:py-3.5 bg-[linear-gradient(180deg,rgba(10,14,19,.96),rgba(10,14,19,.9)_78%,rgba(10,14,19,.55))]">
    <button onClick={()=>go('home')} className="panel pix px-3 py-2" aria-label="Seedisle home"><Wordmark small/></button>
    <nav className="ml-auto hidden md:flex gap-2">{nav.map(([v,n,Icon])=>
     <button key={v} onClick={()=>go(v)} className={`pbtn pix ${view===v?'on':''}`}><Icon size={15}/>{n}</button>)}
@@ -84,11 +84,12 @@ function HeroIsland(){
    if(!visible||document.hidden)return;
    if(!reduced)elapsed+=dt;
    const c=ref.current;if(!c)return;const x=c.getContext('2d');x.imageSmoothingEnabled=false;
-   const W=c.width,H=c.height;
+   const cw=c.clientWidth,ch=c.clientHeight;if(cw&&ch&&(c.width!==cw||c.height!==ch)){c.width=cw;c.height=ch}
+   const W=c.width,H=c.height;if(!W||!H)return;
    x.fillStyle='#0d3a5c';x.fillRect(0,0,W,H);
    x.fillStyle='rgba(255,255,255,.10)';
    const drift=(elapsed*9)%52;
-   for(let i=0;i<150;i++){x.fillRect(((i*149+drift)%(W+52))-26,(i*97)%H,6,2)}
+   for(let i=0;i<70;i++){x.fillRect(((i*149+drift)%(W+52))-26,(i*97)%H,10,3)}
    // crop into the village: big readable trees/houses/NPCs like a game scene
    const cx0=hcx,cy0=hcy;
    const viewTiles=W>H?30:24,sc=Math.max(W,H)/viewTiles*64;
@@ -124,7 +125,7 @@ function HeroIsland(){
   };
   raf=requestAnimationFrame(draw);
   return()=>{cancelAnimationFrame(raf);io.disconnect()}},[]);
- return <canvas ref={ref} width={1100} height={733} className="absolute inset-0 w-full h-full [image-rendering:pixelated]" aria-hidden/>}
+ return <canvas ref={ref} className="absolute inset-0 w-full h-full [image-rendering:pixelated]" aria-hidden/>}
 
 function Home(){const setView=useStore(s=>s.setView),saved=useStore(s=>s.saved),openWorld=useStore(s=>s.openWorld);
  const featured=[['777','tropical','island','Shellgarden Shores'],['20270101','forest','island','Amberhollow'],['4242','volcanic','mountain','Ember Peak'],['8888','snow','archipelago','Frost Isles']];
@@ -149,7 +150,7 @@ function Home(){const setView=useStore(s=>s.setView),saved=useStore(s=>s.saved),
     </div></div>
    <button onClick={()=>exploreSeed('20270101','forest','island')} className="pchip pix absolute bottom-6 right-8 z-10 hover:text-[#9bd65e] !py-2.5 hidden sm:block">Walk today's island · seed #20270101 →</button>
   </section>
-  <section className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-12 pb-40 md:pb-16">
+  <section className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-10 sm:pt-12 pb-10 sm:pb-14">
    <p className="plabel">Featured worlds</p>
    <h2 className="font-pixel text-[16px] sm:text-[20px] mt-3">Islands worth keeping</h2>
    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mt-6">{featured.map(([seed,b,g,t])=>
@@ -160,7 +161,7 @@ function Home(){const setView=useStore(s=>s.setView),saved=useStore(s=>s.saved),
       <img src={w.thumb} alt="" className="w-full aspect-square [image-rendering:pixelated] group-hover:scale-[1.03] transition-transform"/>
       <span className="block px-3 py-2.5 bg-[#141a22]"><span className="block font-silk text-[13px] truncate">{w.name}</span>
       <span className="block font-silk text-[11px] text-[#a9b4ac]">seed #{w.seed}</span></span></button>)}</div></>}
-   <p className="plabel mt-14">How it works</p>
+   <p className="plabel mt-10 sm:mt-14">How it works</p>
    <div className="grid sm:grid-cols-3 gap-3 sm:gap-4 mt-4">
     {[['01 · GROW','Pick a biome, a preset and a seed. Layered noise grows a unique island — coastlines, rivers, forests, a village and its people.'],
       ['02 · SHAPE','Paint terrain and plant trees with smart placement rules: trees belong on land, lily pads on water. Undo anything.'],
@@ -168,13 +169,13 @@ function Home(){const setView=useStore(s=>s.setView),saved=useStore(s=>s.saved),
      <div key={t} className="panel-solid pix p-5"><h3 className="font-pixel text-[11px] text-[#9bd65e]">{t}</h3>
       <p className="text-[17px] leading-snug text-[#d8dfd2] mt-3">{d}</p></div>)}
    </div>
-   <p className="plabel mt-14">Six biomes, six personalities</p>
+   <p className="plabel mt-10 sm:mt-14">Six biomes, six personalities</p>
    <h2 className="font-pixel text-[16px] sm:text-[20px] mt-3">Explore different biomes</h2>
    <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 mt-6">
     {[['forest','Whispering Woods'],['tropical','Tropical Escape'],['desert','Desert Oasis'],['snow','Frozen Frontier'],['plains','Lost Valley'],['volcanic','Volcanic Haven']].map(([b,t],i)=>
      <MiniWorld key={b} seed={String(3100+i*137)} biome={b} genType="island" title={t} onClick={()=>openSeed(String(3100+i*137),b,'island')}/>)}
    </div>
-   <div className="panel-solid pix mt-14 p-6 sm:p-8 flex flex-wrap items-center gap-5">
+   <div className="panel-solid pix mt-10 sm:mt-14 p-5 sm:p-8 flex flex-wrap items-center gap-4 sm:gap-5">
     <LogoMark size={56}/>
     <div className="min-w-[220px] flex-1">
      <h2 className="font-pixel text-[14px] sm:text-[17px] leading-relaxed">Your island is one seed away.</h2>
@@ -290,10 +291,12 @@ function ExploreDock({nearby}){
   </div></div>}
 
 
-function LoadingScreen({loading}){
+function LoadingScreen({loading,bootProg=null}){
  const canvasRef=useRef(null);
- const step=loading?loading.step:0,msg=loading?loading.msg:'Preparing your little world…';
- const targetRef=useRef(0);targetRef.current=Math.min(1,(step+1)/4);
+ const step=loading?loading.step:0;
+ const bootMsgs=['Preparing your little world…','Growing the island…','Planting the trees…','Waking the villagers…','Almost ready…'];
+ const msg=loading?loading.msg:bootMsgs[Math.min(bootMsgs.length-1,Math.floor((bootProg||0)*bootMsgs.length))];
+ const targetRef=useRef(0);targetRef.current=bootProg!==null?bootProg:Math.min(1,(step+1)/4);
  useEffect(()=>{ // pixel island grows tile by tile; progress lerps smoothly to real step
   const c=canvasRef.current,x=c.getContext('2d');x.imageSmoothingEnabled=false;
   let raf,last=performance.now(),prog=0,t=0;
@@ -304,7 +307,7 @@ function LoadingScreen({loading}){
   tiles.sort((a,b)=>a.d-b.d);
   const draw=now=>{raf=requestAnimationFrame(draw);
    const dt=Math.min(0.05,(now-last)/1000);last=now;t+=dt;
-   prog+=(targetRef.current-prog)*(1-Math.exp(-dt*3.2));
+   prog+=(targetRef.current-prog)*(1-Math.exp(-dt*5));if(targetRef.current>=1&&prog>0.985)prog=1;
    const W=c.width,H=c.height,u=16,ox=(W-13*u)/2,oy=18;
    x.clearRect(0,0,W,H);
    // sea
@@ -430,7 +433,7 @@ function Generator(){const world=useStore(s=>s.world),tool=useStore(s=>s.tool),s
  useEffect(()=>{const h=e=>setCursor(e.detail);addEventListener('seedisle-cursor',h);return()=>removeEventListener('seedisle-cursor',h)},[]);
  const [name,setName]=useState(world.name);useEffect(()=>setName(world.name),[world.name]);
  const toolBtn=([t,n,sprite,Icon,key])=><button key={t} data-tip={n+(key?` (${key})`:'')} data-tip-pos="right" aria-label={n} onClick={()=>setTool(t)}
-   className={`pbtn pix !p-1.5 !min-h-[46px] w-[46px] ${tool===t?'on':''}`}>{sprite?<SpriteIcon kind={sprite} biome={world.biome}/>:<Icon size={20}/>}</button>;
+   className={`pbtn pix !p-1.5 !min-h-[46px] w-[46px] ${tool===t?'on':''}`}>{t==='water'?<SpriteIcon terrain={T.WATER} biome={world.biome}/>:sprite?<SpriteIcon kind={sprite} biome={world.biome}/>:<Icon size={20}/>}</button>;
  return <main className="fixed inset-0 overflow-hidden bg-[#0d3a5c]">
   <WorldCanvas/>
   {/* mobile top bar: logo icon + full world name always visible */}
@@ -522,7 +525,7 @@ function Generator(){const world=useStore(s=>s.world),tool=useStore(s=>s.tool),s
     {/* mobile tool dock: full-width grid, every tool visible, no scrolling */}
     <div className="grid grid-cols-10 gap-1 md:hidden mb-2">{TOOLS.map(([t,n,sprite,Icon])=>
      <button key={t} aria-label={n} title={n} onClick={()=>setTool(t)} className={`pbtn pix !p-0.5 !min-h-[42px] w-full ${tool===t?'on':''}`}>
-      {sprite?<SpriteIcon kind={sprite} biome={world.biome} className="w-full max-w-[30px] aspect-square"/>:<Icon size={19}/>}</button>)}</div>
+      {t==='water'?<SpriteIcon terrain={T.WATER} biome={world.biome} className="w-full max-w-[30px] aspect-square"/>:sprite?<SpriteIcon kind={sprite} biome={world.biome} className="w-full max-w-[30px] aspect-square"/>:<Icon size={19}/>}</button>)}</div>
     {(tool==='brush')&&<div className="mb-2">
       <p className="font-silk text-[11px] text-[#a9b4ac] mb-1.5">Terrain tile — <span className="text-[#9bd65e]">{TERRAIN_NAMES[brushTerrain]}</span></p>
       <div className="grid grid-cols-6 sm:grid-cols-12 gap-1.5 w-full">{TERRAIN_NAMES.map((n,i)=>
@@ -545,7 +548,7 @@ function Generator(){const world=useStore(s=>s.world),tool=useStore(s=>s.tool),s
        <span className="font-silk text-[12px] text-[#a9b4ac] hidden sm:inline">grows on {allowedTerrain(tool==='structure'?'house':tool,world.biome).map(i=>TERRAIN_NAMES[i].toLowerCase()).join(', ')}</span></>}
      {tool==='select'&&<span className="font-silk text-[12px] text-[#a9b4ac]">drag to pan · tap a tile to inspect</span>}
      {tool==='eraser'&&<span className="font-silk text-[12px] text-[#a9b4ac]">tap objects or terrain to clear</span>}
-     {tool==='water'&&<span className="font-silk text-[12px] text-[#a9b4ac]">paint water — objects that can't swim are removed</span>}
+     {tool==='water'&&<><span className="pix border-[3px] border-[#9bd65e] shrink-0"><SpriteIcon terrain={T.WATER} biome={world.biome}/></span><span className="font-silk text-[12px] text-[#a9b4ac]">paint water — objects that can't swim are removed</span></>}
      <span className="font-silk text-[11px] text-[#a9b4ac] ml-auto hidden md:inline">
       zoom {cursor?cursor.zoom+'%':'100%'}{prefs.coords?` · ${cursor&&cursor.x>=0&&cursor.y>=0&&cursor.x<world.size&&cursor.y<world.size?`${cursor.x}, ${cursor.y}`:'—, —'}`:''}{prefs.terrainInfo&&cursor?.terrain?` · ${cursor.terrain}`:''} · grid {grid?'on':'off'}</span>
     </div></div></div>}
@@ -640,11 +643,18 @@ function Info({kind}){const setView=useStore(s=>s.setView);const pages={
    </div></div></main>}
 
 export default function App(){const view=useStore(s=>s.view),setView=useStore(s=>s.setView),toasts=useStore(s=>s.toasts);
- const loading=useStore(s=>s.loading);const [boot,setBoot]=useState(true);
- useEffect(()=>{let done=false;const finish=()=>{if(!done){done=true;setBoot(false)}};
-  const t=setTimeout(finish,900);
-  if(document.fonts?.ready)document.fonts.ready.then(()=>setTimeout(finish,450));
-  return()=>clearTimeout(t)},[]);
+ const loading=useStore(s=>s.loading);const [boot,setBoot]=useState(true);const [bootProg,setBootProg]=useState(0);
+ useEffect(()=>{ // gate: bar fills fully on screen before home appears; failsafe 4s
+  const t0=performance.now();let raf,fontsReady=!document.fonts?.ready;
+  if(document.fonts?.ready)document.fonts.ready.then(()=>{fontsReady=true});
+  const tick=now=>{const el=now-t0;
+   const p=Math.min((fontsReady||el>2200)?1:0.85,el/1500);
+   setBootProg(p);
+   if(p>=1&&el>=1650){setBoot(false);return}
+   if(el>4000){setBoot(false);return}
+   raf=requestAnimationFrame(tick)};
+  raf=requestAnimationFrame(tick);
+  return()=>cancelAnimationFrame(raf)},[]);
  useEffect(()=>{const h=e=>ambience.sfx(e.detail);addEventListener('seedisle-sfx',h);
   const unsub=useStore.subscribe((s,prev)=>{if(s.world.biome!==prev.world.biome||s.world.weather!==prev.world.weather)
    ambience.setScene(s.world.biome,s.world.weather)});
@@ -659,21 +669,21 @@ export default function App(){const view=useStore(s=>s.view),setView=useStore(s=
   addEventListener('keydown',h);return()=>removeEventListener('keydown',h)},[]);
  const bottom=[['home','Home',HomeIcon],['generator','Create',Sparkles],['explore','Explore',Compass],['myworlds','Worlds',LayoutGrid],['about','About',InfoIcon]];
  const inEditor=view==='generator';
- return <div className="min-h-dvh bg-[#0a0e13] text-[#f4ecd8]">
-  {!inEditor&&<TopNav/>}
-  {view==='home'&&<Home/>}{inEditor&&<Generator/>}{view==='myworlds'&&<MyWorlds/>}{view==='explore'&&<ExplorePage/>}{view==='settings'&&<SettingsPage/>}
+ return <div className={`min-h-dvh bg-[#0a0e13] text-[#f4ecd8] ${boot?'':'anim-fade'}`}>
+  {!boot&&!inEditor&&<TopNav/>}
+  {!boot&&<>{view==='home'&&<Home/>}{inEditor&&<Generator/>}{view==='myworlds'&&<MyWorlds/>}{view==='explore'&&<ExplorePage/>}{view==='settings'&&<SettingsPage/>}</>}
   {['about','privacy','terms'].includes(view)&&<Info kind={view}/>}
-  {!inEditor&&<footer className="border-t-[3px] border-[#06090d] bg-[#10141b] pb-[104px] md:pb-0">
-   <div className="max-w-[1200px] mx-auto px-6 py-6 flex flex-wrap gap-4 items-center">
+  {!boot&&!inEditor&&<footer className="border-t-[3px] border-[#06090d] bg-[#10141b] pb-[92px] md:pb-0">
+   <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-5 flex flex-wrap gap-x-4 gap-y-3 items-center">
     <Wordmark small/><span className="font-silk text-[12px] text-[#a9b4ac]">© 2027 Seedisle · Built by Michael</span>
-    <span className="ml-auto flex gap-2">{[['about','About'],['privacy','Privacy'],['terms','Terms']].map(([v,n])=>
+    <span className="grid grid-cols-4 gap-2 w-full sm:w-auto sm:ml-auto sm:flex">{[['about','About'],['privacy','Privacy'],['terms','Terms']].map(([v,n])=>
      <button key={v} onClick={()=>setView(v)} className="pbtn pix !min-h-[38px]">{n}</button>)}
      <a className="pbtn pix !min-h-[38px]" href="https://github.com/MikeyMadeIt/seedisle" target="_blank" rel="noreferrer">GitHub</a></span>
    </div></footer>}
-  {!inEditor&&<nav className="md:hidden fixed bottom-3 inset-x-3 z-40 panel pix pb-[env(safe-area-inset-bottom)]">
+  {!boot&&!inEditor&&<nav className="md:hidden fixed bottom-3 inset-x-3 z-40 panel pix pb-[env(safe-area-inset-bottom)]">
    <div className="grid grid-cols-5 p-1.5 gap-1.5">{bottom.map(([v,n,Icon])=><button key={v} onClick={()=>setView(v)}
     className={`pbtn pix flex-col !gap-1 !min-h-[52px] !text-[11px] ${view===v?'on':''}`}><Icon size={19}/>{n}</button>)}</div></nav>}
-  {(boot||loading)&&<LoadingScreen loading={loading}/>}
+  {(boot||loading)&&<LoadingScreen loading={loading} bootProg={boot?bootProg:null}/>}
   <div className="fixed top-[132px] sm:top-[86px] left-1/2 -translate-x-1/2 z-[80] flex flex-col items-center gap-2 pointer-events-none w-[min(94vw,520px)]">
    {toasts.map(t=><div key={t.id} className="panel pix px-4 py-2.5 font-silk text-[13px] flex items-center gap-2 anim-toast text-center">
     <Check size={15} className="text-[#9bd65e] shrink-0"/><span>{t.msg}</span></div>)}

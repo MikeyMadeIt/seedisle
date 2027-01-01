@@ -17,12 +17,12 @@ export function drawTile(ctx,t,x,y,P,biome,seed,frame=0,nb=null){
  const h=tileHash(x,y,seed+'tile');
  const patch=tileHash(x>>2,y>>2,seed+'patch'),patch2=tileHash(x>>1,y>>1,seed+'patch2');
  const px=(a,b,w,hh,c)=>{ctx.fillStyle=c;ctx.fillRect(ox+a*u,oy+b*u,w*u,hh*u)};
- ctx.fillStyle=shade(base,isWater(t)?0.97+patch*0.06:0.94+patch*0.11+(patch2-0.5)*0.04);ctx.fillRect(ox,oy,P+0.5,P+0.5);
+ ctx.fillStyle=shade(base,isWater(t)?0.985+patch*0.03:0.97+patch*0.06+(patch2-0.5)*0.02);ctx.fillRect(ox,oy,P+0.5,P+0.5);
  const dark=shade(base,0.82),darker=shade(base,0.68),light=shade(base,1.16),lighter=shade(base,1.3);
 
  if(t===T.GRASS||t===T.DARKGRASS||t===T.FOREST){
   if(h<0.4)px(2+Math.floor(h*20)%10,3+Math.floor(h*30)%9,5,3,shade(base,1.07));
-  for(const[sx,sy,r]of pts(x,y,seed,6,'g')){px(sx,sy,1,3,r<0.5?light:dark);px(sx+1,sy+1,1,2,r<0.5?lighter:dark)}
+  for(const[sx,sy,r]of pts(x,y,seed,4,'g')){px(sx,sy,2,4,r<0.5?light:dark);px(sx+2,sy+1,1,3,r<0.5?lighter:dark)}
   const r2=tileHash(x,y,seed+'gdetail');
   if(r2>0.93){px(6,7,2,2,'#e8e4d8');px(7,6,1,1,'#c9c2ae')}
   else if(r2>0.86){const c=['#ff8fab','#ffd23f','#ffffff'][Math.floor(r2*40)%3];px(4,5,3,3,c);px(5,6,1,1,'#fff3b0');px(10,10,3,3,c);px(11,11,1,1,'#fff3b0');px(6,8,1,3,dark)}
@@ -30,7 +30,7 @@ export function drawTile(ctx,t,x,y,P,biome,seed,frame=0,nb=null){
   if(t===T.FOREST){for(const[sx,sy]of pts(x,y,seed,4,'f'))px(sx,sy,2,1,darker);px(0,14,16,2,shade(base,0.8))}
  }
  else if(t===T.SAND){
-  for(const[sx,sy,r]of pts(x,y,seed,5,'s'))px(sx,sy,3,2,r<0.5?dark:light);
+  for(const[sx,sy,r]of pts(x,y,seed,3,'s'))px(sx,sy,4,2,r<0.5?dark:light);
   if(biome==='desert'){ctx.fillStyle=shade(base,0.9);for(let k=0;k<3;k++){const yy=3+k*5+Math.floor(h*2);ctx.fillRect(ox+((x+k*5)%6)*u,oy+yy*u,9*u,1*u)}}
   const r2=tileHash(x,y,seed+'sdetail');
   if(r2>0.9){px(7,7,3,2,shade(base,0.78));px(8,6,1,1,light)}
@@ -38,7 +38,7 @@ export function drawTile(ctx,t,x,y,P,biome,seed,frame=0,nb=null){
  }
  else if(t===T.DIRT){
   px(2,2,12,12,shade(base,1.08));
-  for(const[sx,sy,r]of pts(x,y,seed,6,'d'))px(sx,sy,2,1,r<0.5?dark:light);
+  for(const[sx,sy,r]of pts(x,y,seed,4,'d'))px(sx,sy,3,2,r<0.5?dark:light);
   px(5,6,4,3,'#c9b18c');px(6,6,2,1,'#e2cfae');px(10,11,3,2,'#b89a72');
   const r2=tileHash(x,y,seed+'ddetail');
   if(r2>0.82){px(3,8,10,1,darker);px(7,8,1,4,darker);px(11,5,1,3,darker)}
@@ -46,9 +46,9 @@ export function drawTile(ctx,t,x,y,P,biome,seed,frame=0,nb=null){
  }
  else if(isWater(t)){
   const ph=Math.floor(frame/16+h*4)%4;
-  for(const[sx,sy,r]of pts(x,y,seed,4,'w')){
+  for(const[sx,sy,r]of pts(x,y,seed,3,'w')){
    const yy=(sy+ph*2)%14;
-   if(r<0.8){px(sx,yy,5+(r>0.4?3:0),1,t===T.DEEP?'rgba(175,225,255,.55)':'rgba(255,255,255,.65)');
+   if(r<0.85){px(sx,yy,6+(r>0.4?3:0),2,t===T.DEEP?'rgba(175,225,255,.55)':'rgba(255,255,255,.65)');
     px(sx+2,yy+1,3,1,t===T.DEEP?'rgba(175,225,255,.30)':'rgba(255,255,255,.38)')}
   }
   if(h>0.88)px(6,6,4,2,'rgba(255,255,255,.6)');
@@ -65,12 +65,12 @@ export function drawTile(ctx,t,x,y,P,biome,seed,frame=0,nb=null){
   for(const[sx,sy,r]of pts(x,y,seed,3,'l'))if(r<0.6)px(sx,sy,3,2,'rgba(60,30,30,.55)');
  }
  else if(t===T.SNOW){
-  for(const[sx,sy,r]of pts(x,y,seed,5,'sn'))px(sx,sy,2,1,r<0.5?'rgba(255,255,255,.9)':'rgba(170,200,225,.5)');
+  for(const[sx,sy,r]of pts(x,y,seed,3,'sn'))px(sx,sy,3,2,r<0.5?'rgba(255,255,255,.9)':'rgba(170,200,225,.5)');
   if(h>0.9)px(6,8,4,2,'rgba(190,215,240,.65)');
  }
  else if(t===T.ROCK||t===T.MOUNTAIN){
   for(let k=0;k<4;k++)px(0,3+k*4,16,1,shade(base,0.86+k*0.05));
-  for(const[sx,sy,r]of pts(x,y,seed,5,'r'))px(sx,sy,2,1,r<0.5?darker:light);
+  for(const[sx,sy,r]of pts(x,y,seed,3,'r'))px(sx,sy,3,2,r<0.5?darker:light);
   if(biome==='volcanic'&&h>0.55){px(4,12,7,1,'#ff6b1a');px(8,12,1,3,'#ffb347')}
   if(biome==='snow')px(2,2,11,2,'rgba(255,255,255,.85)');
  }
@@ -93,11 +93,8 @@ export function drawTile(ctx,t,x,y,P,biome,seed,frame=0,nb=null){
     if(dx===0)ctx.fillRect(ox,oy+(dy===-1?0:15)*u,16*u,1*u);else ctx.fillRect(ox+(dx===-1?0:15)*u,oy,1*u,16*u);
    }else if(GROUP(t)!==GROUP(o)){
     const nc=pal[o]||base;
-    for(let a=0;a<16;a+=2)for(let b=0;b<2;b++){
-     if((a/2+b)%2===0)continue;
-     if(dx===0)px(a,dy===-1?b:13+b,2,1,shade(nc,0.97));
-     else px(dx===-1?b:13+b,a,1,2,shade(nc,0.97));
-    }
+    if(dx===0){px(0,dy===-1?0:14,16,2,shade(nc,0.97));px(2,dy===-1?2:13,5,1,shade(nc,0.97));px(10,dy===-1?2:13,4,1,shade(nc,0.97))}
+    else{px(dx===-1?0:14,0,2,16,shade(nc,0.97));px(dx===-1?2:13,2,1,5,shade(nc,0.97));px(dx===-1?2:13,10,1,4,shade(nc,0.97))}
    }
    if((t===T.MOUNTAIN||t===T.ROCK)&&dy===1&&GROUP(o)!=='rock'){
     px(0,12,16,4,shade(base,0.62));px(0,12,16,1,shade(base,0.5));
