@@ -2,7 +2,8 @@ import {T,BIOMES} from './biomes.js';
 import {tileHash} from '../utils/random.js';
 const shade=(hex,f)=>{const n=parseInt(hex.slice(1),16);let r=(n>>16)&255,g=(n>>8)&255,b=n&255;r=Math.min(255,Math.max(0,Math.round(r*f)));g=Math.min(255,Math.max(0,Math.round(g*f)));b=Math.min(255,Math.max(0,Math.round(b*f)));return`rgb(${r},${g},${b})`};
 // Draw one tile at pixel size P (tile drawn in 16-unit space)
-export function drawTile(ctx,t,x,y,P,biome,seed,frame=0){
+const isWater=t=>t===T.WATER||t===T.DEEP||t===T.LAVA;
+export function drawTile(ctx,t,x,y,P,biome,seed,frame=0,nb=null){
  const pal=BIOMES[biome].palette;const base=pal[t]||'#58b368';const u=P/16;const ox=x*P,oy=y*P;
  const h=tileHash(x,y,seed+'tile');
  ctx.fillStyle=shade(base,0.94+h*0.12);ctx.fillRect(ox,oy,P,P);
@@ -28,11 +29,19 @@ export function drawTile(ctx,t,x,y,P,biome,seed,frame=0){
   if(t===T.MOUNTAIN){ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(ox+8*u,oy+2*u);ctx.lineTo(ox+11*u,oy+7*u);ctx.lineTo(ox+9*u,oy+6*u);ctx.lineTo(ox+7*u,oy+8*u);ctx.lineTo(ox+5*u,oy+7*u);ctx.fill()}
  }
  if(t===T.FOREST)px(2,12,12,2,shade(base,0.82));
+ if(nb){const dirs=[[0,-1,0,0,16,2],[0,1,0,14,16,2],[-1,0,0,0,2,16],[1,0,14,0,2,16]];
+  for(const[dx,dy,ex,ey,ew,eh]of dirs){const o=nb[dx+','+dy];if(o===undefined)continue;
+   if(!isWater(t)&&isWater(o)){px(ex,ey,ew,eh,'rgba(255,255,255,.55)');} // shoreline foam on land edge
+   else if(isWater(t)&&!isWater(o)){px(ex,ey,ew,eh,'rgba(255,255,255,.35)');}
+   else if(t!==o&&(t===T.GRASS||t===T.DARKGRASS||t===T.FOREST)&&(o===T.SAND||o===T.DIRT)){px(ex,ey,ew,eh,shade(BIOMES[biome].palette[o],0.96));}
+   else if((t===T.MOUNTAIN||t===T.ROCK)&&dy===1&&o!==T.MOUNTAIN&&o!==T.ROCK){px(0,14,16,2,'rgba(0,0,0,.28)');} // cliff shadow
+  }}
 }
 export function drawObject(ctx,o,P,biome,time,frame=0){
  const u=P/16,ox=o.x*P,oy=o.y*P;const treeKind=BIOMES[biome].tree;
  const px=(a,b,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(ox+a*u,oy+b*u,w*u,h*u)};
  const sway=Math.sin(frame/40+o.x)*0.4;
+ if(o.type!=='flower'){ctx.fillStyle='rgba(20,40,20,.28)';ctx.fillRect(ox+3*u,oy+13.5*u,10*u,2*u)}
  if(o.type==='tree'){
   px(7,11,2,4,'#6b4630');
   if(treeKind==='pine'||treeKind==='snowpine'){const c=treeKind==='snowpine'?'#2f7d6b':'#22713f',c2=treeKind==='snowpine'?'#3f9d84':'#2e9d57';
@@ -52,10 +61,10 @@ export function drawObject(ctx,o,P,biome,time,frame=0){
 }
 export function renderWorld(ctx,world,P,{grid=false,frame=0,caption=false}={}){
  const n=world.size;ctx.imageSmoothingEnabled=false;
- for(let y=0;y<n;y++)for(let x=0;x<n;x++)drawTile(ctx,world.terrain[y*n+x],x,y,P,world.biome,world.seed,frame);
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){const nb={};for(const[dx,dy]of[[0,-1],[0,1],[-1,0],[1,0]]){const xx=x+dx,yy=y+dy;if(xx>=0&&yy>=0&&xx<n&&yy<n)nb[dx+','+dy]=world.terrain[yy*n+xx]}drawTile(ctx,world.terrain[y*n+x],x,y,P,world.biome,world.seed,frame,nb)}
  const objs=[...world.objects].sort((a,b)=>a.y-b.y);
  for(const o of objs)drawObject(ctx,o,P,world.biome,world.time,frame);
  if(grid){ctx.strokeStyle='rgba(0,0,0,.18)';ctx.lineWidth=1;ctx.beginPath();for(let i=0;i<=n;i++){ctx.moveTo(i*P+.5,0);ctx.lineTo(i*P+.5,n*P);ctx.moveTo(0,i*P+.5);ctx.lineTo(n*P,i*P+.5)}ctx.stroke()}
- if(caption){const h=P*2.2;ctx.fillStyle='#101214';ctx.fillRect(0,n*P,n*P,h);ctx.fillStyle='#E8E8E8';ctx.font=`600 ${Math.max(14,P*0.9)}px Inter,sans-serif`;ctx.fillText(`${world.name}  ·  Seed #${world.seed}  ·  Seedisle`,P*0.6,n*P+h*0.62)}
+ if(caption){const h=P*2.2;ctx.fillStyle='#141a22';ctx.fillRect(0,n*P,n*P,h);ctx.fillStyle='#E8E8E8';ctx.font=`${Math.max(14,P*0.9)}px 'Pixelify Sans',sans-serif`;ctx.fillText(`${world.name}  ·  Seed #${world.seed}  ·  Seedisle`,P*0.6,n*P+h*0.62)}
 }
 export function thumbnail(world,px=192){const c=document.createElement('canvas');c.width=c.height=px;const ctx=c.getContext('2d');renderWorld(ctx,{...world,time:'afternoon'},px/world.size,{});return c.toDataURL('image/png')}

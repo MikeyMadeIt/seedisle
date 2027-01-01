@@ -30,7 +30,7 @@ export function generateWorld(seed,settings){
  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
   const i=y*n+x,e=elev[i],m=moist(x*freq*1.4,y*freq*1.4)*0.5+0.5;
   let t;
-  if(s.biome==='volcanic'&&e<sea-0.14&&tileHash(x,y,seed+'lava')>0.45)t=T.LAVA;
+  if(s.biome==='volcanic'&&e<sea-0.10&&m>0.38)t=T.LAVA;
   else if(e<sea-0.055)t=T.DEEP;
   else if(e<sea)t=(s.biome==='snow'&&tileHash(x,y,seed)>0.72)?T.ICE:T.WATER;
   else if(e<sea+0.035)t=T.SAND;

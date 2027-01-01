@@ -13,7 +13,7 @@ export default function WorldCanvas(){
  const stateRef=useRef({});stateRef.current={world,tool,grid};
 
  const fit=useCallback(()=>{const c=ref.current,w=wrapRef.current;if(!c||!w)return;const r=w.getBoundingClientRect();const dpr=Math.min(2,devicePixelRatio||1);c.width=r.width*dpr;c.height=r.height*dpr;c.style.width=r.width+'px';c.style.height=r.height+'px';
-  const n=stateRef.current.world.size;const fitScale=Math.min(r.width,r.height)/n;view.current.fit=fitScale;if(!view.current.init){view.current.scale=fitScale;view.current.ox=(r.width-n*fitScale)/2;view.current.oy=(r.height-n*fitScale)/2;view.current.init=true}},[]);
+  const n=stateRef.current.world.size;const fitScale=Math.min(r.width,r.height)/n;view.current.fit=fitScale;if(!view.current.init){const z=fitScale*(r.width>r.height?1.18:1);view.current.scale=z;view.current.ox=(r.width-n*z)/2;view.current.oy=(r.height-n*z)/2;view.current.init=true}},[]);
 
  useEffect(()=>{fit();const ro=new ResizeObserver(fit);ro.observe(wrapRef.current);return()=>ro.disconnect()},[fit]);
  useEffect(()=>{view.current.init=false;fit()},[world.size,fit]);
@@ -23,7 +23,8 @@ export default function WorldCanvas(){
   const particles=Array.from({length:140},(_,i)=>({x:Math.random(),y:Math.random(),s:0.5+Math.random()}));
   const draw=()=>{frame++;const {world:w,grid:g}=stateRef.current;const dpr=Math.min(2,devicePixelRatio||1);
    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.imageSmoothingEnabled=false;
-   ctx.fillStyle='#0b1e2e';ctx.fillRect(0,0,c.width/dpr,c.height/dpr);
+   ctx.fillStyle=w.biome==='volcanic'?'#2a1a20':w.biome==='desert'?'#0e4a63':'#0d3a5c';ctx.fillRect(0,0,c.width/dpr,c.height/dpr);
+   ctx.fillStyle='rgba(255,255,255,.10)';for(let i=0;i<260;i++){const px=((i*137)%Math.max(1,c.width/dpr)),py=((i*89)%Math.max(1,c.height/dpr));ctx.fillRect(px,py,5,2)}
    const v=view.current;ctx.translate(v.ox,v.oy);ctx.scale(v.scale,v.scale);
    // render world at 16px/tile into cached offscreen, redrawn when world/frame-bucket changes
    const bucket=Math.floor(frame/14);
@@ -51,11 +52,13 @@ export default function WorldCanvas(){
   if(s.tool==='select'){const o=w.objects.find(o=>o.x===x&&o.y===y);s.select(o?{...o}:{x,y,terrain:w.terrain[y*n+x]});return}
   if(first)s.pushHistory();
   const terrain=[...w.terrain];let objects=w.objects.map(o=>({...o}));
-  const removeAt=()=>{objects=objects.filter(o=>!(o.x===x&&o.y===y))};
-  if(s.tool==='brush'){terrain[y*n+x]=s.brushTerrain}
-  else if(s.tool==='eraser'){if(objects.some(o=>o.x===x&&o.y===y))removeAt();else terrain[y*n+x]=T.GRASS}
-  else if(s.tool==='water'){terrain[y*n+x]=T.WATER;removeAt()}
-  else{const type={tree:'tree',rock:'rock',flower:'flower',structure:'house'}[s.tool];if(type){removeAt();objects.push({id:type+'-'+x+'-'+y+'-'+Date.now(),type,x,y,v:Math.floor(Math.random()*3)})}}
+  const r=(s.tool==='brush'||s.tool==='eraser'||s.tool==='water')?(s.brushSize||1)-1:0;
+  for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=n||yy>=n)continue;
+   const removeAt=()=>{objects=objects.filter(o=>!(o.x===xx&&o.y===yy))};
+   if(s.tool==='brush'){terrain[yy*n+xx]=s.brushTerrain}
+   else if(s.tool==='eraser'){if(objects.some(o=>o.x===xx&&o.y===yy))removeAt();else terrain[yy*n+xx]=T.GRASS}
+   else if(s.tool==='water'){terrain[yy*n+xx]=T.WATER;removeAt()}
+   else{const type={tree:'tree',rock:'rock',flower:'flower',structure:'house'}[s.tool];if(type){removeAt();objects.push({id:type+'-'+xx+'-'+yy+'-'+Date.now(),type,x:xx,y:yy,v:Math.floor(Math.random()*3)})}}}
   s.applyEdit(terrain,objects);
  };
  const onPointerDown=e=>{ref.current.setPointerCapture(e.pointerId);pointers.current.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -75,7 +78,7 @@ export default function WorldCanvas(){
  useEffect(()=>{const h=e=>{if(e.detail==='in')zoomBy(1.3);if(e.detail==='out')zoomBy(1/1.3);if(e.detail==='fit'){view.current.init=false;fit()}};addEventListener('seedisle-zoom',h);return()=>removeEventListener('seedisle-zoom',h)},[fit]);
  const onWheel=e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,view.current.scale*(e.deltaY<0?1.12:1/1.12))};
 
- return <div ref={wrapRef} className="absolute inset-0 overflow-hidden bg-[#0b1e2e]">
+ return <div ref={wrapRef} className="absolute inset-0 overflow-hidden">
   <canvas ref={ref} data-testid="world-canvas" className="touch-none cursor-crosshair" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={endPointer} onPointerCancel={endPointer} onWheel={onWheel}/>
  </div>;
 }
