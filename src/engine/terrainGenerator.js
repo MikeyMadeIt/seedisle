@@ -5,6 +5,7 @@
 import {createNoise2D} from 'simplex-noise';
 import {rngFrom,tileHash} from '../utils/random.js';
 import {T,BIOMES,worldName} from './biomes.js';
+import {canPlace} from './placement.js';
 
 export const DEFAULT_SETTINGS={size:64,biome:'forest',genType:'island',islandSize:65,variation:55,waterLevel:42,vegetation:55,rocks:35,randomness:50,preset:''};
 
@@ -94,7 +95,10 @@ export function generateWorld(seed,settings){
  const objects=[],occupied=new Set(),biome=BIOMES[s.biome];
  const vegD=s.vegetation/100*(s.genType==='forest'?1.45:1)*biome.veg;
  const rockD=s.rocks/100*(s.genType==='mountain'?1.5:1);
- const place=(type,x,y)=>{const k=y*n+x;if(occupied.has(k))return false;occupied.add(k);
+ const place=(type,x,y)=>{const k=y*n+x;if(occupied.has(k))return false;
+  // terrain rules gate every generated object, same as manual editing
+  if(!canPlace({size:n,terrain,objects:[],biome:s.biome},type,x,y,{ignoreOccupied:true}).ok)return false;
+  occupied.add(k);
   objects.push({id:`${type}-${x}-${y}`,type,x,y,v:Math.floor(rng()*3),r:Math.floor(rng()*4)});return true};
 
  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
@@ -162,6 +166,21 @@ export function generateWorld(seed,settings){
   outer:for(let y=1;y<n-1;y++)for(let x=1;x<n-1;x++){
    if(terrain[y*n+x]===T.SAND&&(terrain[y*n+x+1]===T.WATER||terrain[y*n+x-1]===T.WATER||terrain[(y+1)*n+x]===T.WATER)){
     if(place('lighthouse',x,y))break outer;
+   }
+  }
+ }
+ // ---- aquatic detail: lily pads on ponds, a boat anchored off shore
+ if(s.biome!=='volcanic'&&s.biome!=='snow'){
+  let lilies=0;
+  for(let y=1;y<n-1&&lilies<8;y++)for(let x=1;x<n-1&&lilies<8;x++){
+   if(terrain[y*n+x]!==T.WATER)continue;
+   const nearLand=[[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>terrain[(y+dy)*n+x+dx]!==T.WATER&&terrain[(y+dy)*n+x+dx]!==T.DEEP);
+   if(nearLand&&tileHash(x,y,seed+'lily')>0.86&&place('lily',x,y))lilies++;
+  }
+  outer2:for(let y=2;y<n-2;y++)for(let x=2;x<n-2;x++){
+   if(terrain[y*n+x]===T.WATER&&tileHash(x,y,seed+'boat')>0.93){
+    const nearSand=[[1,0],[-1,0],[0,1],[0,-1],[2,0],[0,2]].some(([dx,dy])=>terrain[(y+dy)*n+x+dx]===T.SAND);
+    if(nearSand&&place('boat',x,y))break outer2;
    }
   }
  }

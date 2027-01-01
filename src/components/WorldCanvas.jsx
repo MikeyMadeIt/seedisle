@@ -2,7 +2,10 @@ import {useEffect,useRef,useCallback} from 'react';
 import {useStore} from '../store/worldStore.js';
 import {renderWorld,drawTile,drawObject,drawPeak} from '../engine/renderer.js';
 import {canStand,drawCharacter,nearestInteractable,discoveryAt,INTERACTABLES} from '../explore/explore.js';
-import {T} from '../engine/biomes.js';
+import {T,TERRAIN_NAMES} from '../engine/biomes.js';
+import {canPlace,pruneIncompatible} from '../engine/placement.js';
+import {spawnNPCs,updateNPCs,NPC_LOOKS} from '../explore/npcs.js';
+import {rngFrom} from '../utils/random.js';
 
 export const TIME_TINT={morning:'rgba(255,214,150,.10)',afternoon:'rgba(0,0,0,0)',sunset:'rgba(255,120,60,.22)',night:'rgba(10,16,60,.42)'};
 
@@ -11,7 +14,7 @@ export default function WorldCanvas(){
  const view=useRef({scale:1,ox:0,oy:0,fit:1});
  const pointers=useRef(new Map());const drag=useRef(null);const painting=useRef(false);
  const keys=useRef(new Set());const joy=useRef({x:0,y:0});const target=useRef(null);
- const playerRef=useRef(null);const lastStep=useRef(0);
+ const playerRef=useRef(null);const lastStep=useRef(0);const npcsRef=useRef({key:'',list:[]});const toastAt=useRef(0);
  const world=useStore(s=>s.world),tool=useStore(s=>s.tool),grid=useStore(s=>s.grid);
  const stateRef=useRef({});stateRef.current={world,tool,grid};
 
@@ -55,7 +58,12 @@ export default function WorldCanvas(){
      const near=nearestInteractable(w,pl.x,pl.y);
      st.setNearby(near?{type:near.type,x:near.x,y:near.y,...INTERACTABLES[near.type]}:null);
     }
-   } else playerRef.current=null;const dpr=Math.min(2,devicePixelRatio||1);
+   } else playerRef.current=null;
+   // ---- ambient NPC villagers (A* wander, walkable tiles only)
+   const npcKey=w.seed+'/'+w.size+'/'+w.biome;
+   if(npcsRef.current.key!==npcKey)npcsRef.current={key:npcKey,list:spawnNPCs(w,rngFrom(w.seed+'npcs'))};
+   if(st.prefs.npcs&&!document.hidden)updateNPCs(w,npcsRef.current.list,dt,Math.random,playerRef.current);
+   const dpr=Math.min(2,devicePixelRatio||1);
    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.imageSmoothingEnabled=false;
    ctx.fillStyle=w.biome==='volcanic'?'#2a1a20':w.biome==='desert'?'#0e4a63':'#0d3a5c';ctx.fillRect(0,0,c.width/dpr,c.height/dpr);
    ctx.fillStyle='rgba(255,255,255,.10)';for(let i=0;i<260;i++){const px=((i*137)%Math.max(1,c.width/dpr)),py=((i*89)%Math.max(1,c.height/dpr));ctx.fillRect(px,py,5,2)}
@@ -67,6 +75,8 @@ export default function WorldCanvas(){
     renderWorld(octx,w,16,{grid:g,frame:animate?frame:30,animate});draw.cache={w,bucket,grid:g,off,animate};
    }
    ctx.drawImage(draw.cache.off,0,0,w.size,w.size);
+   if(st.prefs.npcs)for(const npc of [...npcsRef.current.list].sort((a,b)=>a.y-b.y))
+    drawCharacter(ctx,npc.x,npc.y,1,npc.dir,npc.frame*6,npc.moving,NPC_LOOKS[npc.look]);
    const sel=useStore.getState().selected;
    if(sel){ctx.strokeStyle='#8BCF8A';ctx.lineWidth=2/v.scale;ctx.strokeRect(sel.x,sel.y,1,1)}
    if(st.mode==='explore'&&playerRef.current){const pl=playerRef.current;
@@ -78,9 +88,9 @@ export default function WorldCanvas(){
    }
    ctx.setTransform(dpr,0,0,dpr,0,0);
    // falling leaves in green biomes
-   if(animate&&['forest','plains','tropical'].includes(w.biome)&&w.weather!=='rain'&&w.weather!=='snow'){
+   if(animate&&((['forest','plains','tropical'].includes(w.biome)&&w.weather!=='rain'&&w.weather!=='snow')||w.weather==='wind')){
     const W=c.width/dpr,H=c.height/dpr;ctx.fillStyle='rgba(155,214,94,.75)';
-    for(const lf of leaves){lf.y+=0.0016*lf.s;lf.x+=Math.sin(frame/40+lf.ph)*0.0007+0.0004;
+    for(const lf of leaves){lf.y+=0.0016*lf.s;lf.x+=Math.sin(frame/40+lf.ph)*0.0007+(w.weather==='wind'?0.004:0.0004);
      if(lf.y>1){lf.y=-0.02;lf.x=Math.random()}if(lf.x>1)lf.x=0;
      ctx.fillRect(lf.x*W,lf.y*H,4,3)}}
    ctx.fillStyle=TIME_TINT[w.time]||'transparent';ctx.fillRect(0,0,c.width/dpr,c.height/dpr);
@@ -97,16 +107,28 @@ export default function WorldCanvas(){
  const applyTool=(x,y,first)=>{
   const s=useStore.getState(),w=s.world,n=w.size;if(x<0||y<0||x>=n||y>=n)return;
   if(s.tool==='select'){const o=w.objects.find(o=>o.x===x&&o.y===y);s.select(o?{...o}:{x,y,terrain:w.terrain[y*n+x]});return}
+  const type={tree:'tree',rock:'rock',flower:'flower',structure:'house',lily:'lily',bush:'bush'}[s.tool];
+  if(type){ // smart placement: terrain + biome + occupancy validation
+   const check=canPlace(w,type,x,y);
+   if(!check.ok){const now=Date.now();
+    if(now-toastAt.current>1400||toastAt.reason!==check.reason){toastAt.current=now;toastAt.reason=check.reason;s.toastMsg(check.reason)}
+    dispatchEvent(new CustomEvent('seedisle-sfx',{detail:'interact'}));return}
+   s.pushHistory();
+   s.applyEdit([...w.terrain],[...w.objects.map(o=>({...o})),
+    {id:type+'-'+x+'-'+y+'-'+Date.now(),type,x,y,v:Math.floor(Math.random()*3),r:s.rotation||0}]);
+   dispatchEvent(new CustomEvent('seedisle-sfx',{detail:'place'}));return}
   if(first)s.pushHistory();
   const terrain=[...w.terrain];let objects=w.objects.map(o=>({...o}));
   const r=(s.tool==='brush'||s.tool==='eraser'||s.tool==='water')?(s.brushSize||1)-1:0;
-  for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=n||yy>=n)continue;
+  for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(s.brushShape==='circle'&&dx*dx+dy*dy>r*r+0.5)continue;const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=n||yy>=n)continue;
    const removeAt=()=>{objects=objects.filter(o=>!(o.x===xx&&o.y===yy))};
    if(s.tool==='brush'){terrain[yy*n+xx]=s.brushTerrain}
    else if(s.tool==='eraser'){if(objects.some(o=>o.x===xx&&o.y===yy))removeAt();else terrain[yy*n+xx]=T.GRASS}
-   else if(s.tool==='water'){terrain[yy*n+xx]=T.WATER;removeAt()}
-   else{const type={tree:'tree',rock:'rock',flower:'flower',structure:'house'}[s.tool];if(type){removeAt();objects.push({id:type+'-'+xx+'-'+yy+'-'+Date.now(),type,x:xx,y:yy,v:Math.floor(Math.random()*3),r:s.rotation||0})}}}
-  s.applyEdit(terrain,objects);
+   else if(s.tool==='water'){terrain[yy*n+xx]=T.WATER}}
+  // terrain changed under objects: remove anything now incompatible
+  const pruned=pruneIncompatible(w,terrain,objects);
+  if(pruned.removed.length&&first)s.toastMsg(`Removed ${pruned.removed.length} object${pruned.removed.length>1?'s':''} that can't live on the new terrain`);
+  s.applyEdit(terrain,pruned.objects);
  };
  const onPointerDown=e=>{ref.current.setPointerCapture(e.pointerId);pointers.current.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(pointers.current.size===2){const p=[...pointers.current.values()];drag.current={pinch:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y),scale:view.current.scale};return}
@@ -115,7 +137,7 @@ export default function WorldCanvas(){
   if(s.tool==='select'||e.button===1||e.shiftKey){drag.current={x:e.clientX,y:e.clientY,ox:view.current.ox,oy:view.current.oy,moved:false};const t=toTile(e);if(s.tool==='select')applyTool(t.x,t.y,true)}
   else{painting.current=true;const t=toTile(e);applyTool(t.x,t.y,true)}
  };
- const onPointerMove=e=>{const t=toTile(e);dispatchEvent(new CustomEvent('seedisle-cursor',{detail:{...t,zoom:Math.round(view.current.scale/view.current.fit*100)}}));if(!pointers.current.has(e.pointerId))return;pointers.current.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ const onPointerMove=e=>{const t=toTile(e);const cw=stateRef.current.world;dispatchEvent(new CustomEvent('seedisle-cursor',{detail:{...t,zoom:Math.round(view.current.scale/view.current.fit*100),terrain:(t.x>=0&&t.y>=0&&t.x<cw.size&&t.y<cw.size)?TERRAIN_NAMES[cw.terrain[t.y*cw.size+t.x]]:null}}));if(!pointers.current.has(e.pointerId))return;pointers.current.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(pointers.current.size===2&&drag.current?.pinch){const p=[...pointers.current.values()];const d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);zoomAt((p[0].x+p[1].x)/2,(p[0].y+p[1].y)/2,drag.current.scale*(d/drag.current.pinch));return}
   if(drag.current&&!drag.current.pinch){view.current.ox=drag.current.ox+(e.clientX-drag.current.x);view.current.oy=drag.current.oy+(e.clientY-drag.current.y);drag.current.moved=true}
   else if(painting.current){const t=toTile(e);applyTool(t.x,t.y,false)}
@@ -123,7 +145,7 @@ export default function WorldCanvas(){
  const endPointer=e=>{pointers.current.delete(e.pointerId);if(pointers.current.size<2)drag.current=null;painting.current=false};
  const zoomAt=(cx,cy,newScale)=>{const r=ref.current.getBoundingClientRect();const v=view.current;const clamped=Math.max(v.fit*0.5,Math.min(v.fit*14,newScale));const wx=(cx-r.left-v.ox)/v.scale,wy=(cy-r.top-v.oy)/v.scale;v.scale=clamped;v.ox=cx-r.left-wx*clamped;v.oy=cy-r.top-wy*clamped};
  const zoomBy=f=>{const r=ref.current.getBoundingClientRect();zoomAt(r.left+r.width/2,r.top+r.height/2,view.current.scale*f)};
- useEffect(()=>{const h=e=>{if(e.detail==='in')zoomBy(1.3);if(e.detail==='out')zoomBy(1/1.3);if(e.detail==='fit'){view.current.init=false;fit()}};addEventListener('seedisle-zoom',h);return()=>removeEventListener('seedisle-zoom',h)},[fit]);
+ useEffect(()=>{const h=e=>{if(e.detail==='in')zoomBy(1.3);if(e.detail==='out')zoomBy(1/1.3);if(e.detail==='fit'||e.detail==='reset'){view.current.init=false;fit()}if(e.detail==='center'){const r=ref.current.getBoundingClientRect(),n2=stateRef.current.world.size,v2=view.current;v2.ox=(r.width-n2*v2.scale)/2;v2.oy=(r.height-n2*v2.scale)/2}};addEventListener('seedisle-zoom',h);return()=>removeEventListener('seedisle-zoom',h)},[fit]);
  useEffect(()=>{const down=e=>{if(useStore.getState().mode!=='explore')return;
    const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright'].includes(k)){keys.current.add(k);target.current=null;e.preventDefault()}};
   const up=e=>keys.current.delete(e.key.toLowerCase());
@@ -139,7 +161,7 @@ export default function WorldCanvas(){
   else{view.current.init=false;fit()}},[mode,fit]);
  const onWheel=e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,view.current.scale*(e.deltaY<0?1.12:1/1.12))};
 
- if(typeof window!=='undefined')window.__seedisle={store:useStore,getPlayer:()=>playerRef.current,view:view.current};
+ if(typeof window!=='undefined')window.__seedisle={store:useStore,getPlayer:()=>playerRef.current,getNPCs:()=>npcsRef.current.list,view:view.current};
  return <div ref={wrapRef} className="absolute inset-0 overflow-hidden">
   <canvas ref={ref} data-testid="world-canvas" className="touch-none cursor-crosshair" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={endPointer} onPointerCancel={endPointer} onWheel={onWheel}/>
  </div>;

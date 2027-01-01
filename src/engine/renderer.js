@@ -133,6 +133,15 @@ export function drawObject(ctx,o,P,biome,time,frame=0){
  const shadow=(w=11)=>{ctx.fillStyle='rgba(18,38,24,.30)';ctx.fillRect(ox+(8-w/2)*u,oy+14*u,w*u,2*u);ctx.fillStyle='rgba(18,38,24,.18)';ctx.fillRect(ox+(8-w/2-1)*u,oy+15*u,(w+2)*u,1*u)};
  const lit=time==='night'||time==='sunset';
 
+ if(o.type==='lily'){
+  const bob=frame?Math.round(Math.sin(frame/30+o.x*2+o.y)*0.6):0;
+  px(2,6+bob,12,7,'#2e7d46');px(3,5+bob,10,2,'#3e9455');px(4,7+bob,4,2,'#58b368');
+  px(10,9+bob,4,3,'#1f9d55');px(7,4+bob,3,3,'#ff8fab');px(8,3+bob,1,2,'#ffd23f');return}
+ if(o.type==='boat'){
+  const bob=frame?Math.round(Math.sin(frame/26+o.x+o.y*2)*0.7):0;
+  ctx.fillStyle='rgba(10,40,60,.35)';ctx.fillRect(ox+2*u,oy+(13+bob)*u,12*u,2*u);
+  px(2,10+bob,12,3,'#8a6242');px(3,13+bob,10,2,'#6e4c32');px(2,10+bob,12,1,'#a97c50');
+  px(7,3+bob,1,8,'#5d3d27');px(8,3+bob,5,6,'#f4ecd8');px(8,3+bob,5,1,'#c94f42');px(9,5+bob,3,1,'#d8cfb8');return}
  if(o.type==='tree'){
   shadow(10+v*2);
   if(kind==='pine'||kind==='snowpine'){

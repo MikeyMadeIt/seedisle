@@ -6,6 +6,10 @@ Generate tiny pixel-art worlds from a seed. Every refresh grows another little u
 
 Live: https://seedisle.vercel.app
 
+## Villagers & terrain rules
+
+Ambient NPC villagers wander with A* pathfinding on walkable tiles only. Smart placement validation (generation + editing) keeps trees on land, flowers off sand, lily pads on water — flooding a tile removes incompatible objects instead of leaving them floating.
+
 ## World presets
 
 Forgotten Island, Whispering Woods, Tropical Escape, Frozen Frontier, Desert Oasis, Lost Valley, Volcanic Haven and Endless Archipelago, plus a Surprise-me random world — each changes real generation parameters (biome, type, island size, variation, water, vegetation, rocks). Animated water/trees can be toggled in World settings; object placement supports rotation (R).

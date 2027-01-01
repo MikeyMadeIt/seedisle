@@ -27,3 +27,8 @@ moonbloom / stone-circle landmark sprites, procedural WebAudio ambience
 and SFX synthesized in code (src/audio/ambience.js, no audio files).
 Kenney Tiny Town (CC0) remains evaluated; download still blocked from the
 build environment, so no external art/audio files are shipped.
+
+## Final master round
+- Ambient NPC villagers: original palette variants of the code-drawn character sheet (6 clothing/hair/skin looks), A* pathfinding in `src/explore/npcs.js`.
+- Lily pads + boat: original code-drawn sprites; terrain placement rules in `src/engine/placement.js`.
+- OG 1200x630 + app icons: original pixel art generated at runtime (`api/og.js`, `api/icon.js`) because binary files cannot go through the text snapshot push.

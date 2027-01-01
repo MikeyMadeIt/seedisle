@@ -2,7 +2,7 @@
 // collision rules, spawn + discovery/interaction logic. Pure + testable.
 import {T} from '../engine/biomes.js';
 
-export const BLOCKING_OBJECTS=new Set(['tree','rock','house','structure','lighthouse','sign','landmark']);
+export const BLOCKING_OBJECTS=new Set(['tree','rock','house','structure','lighthouse','sign','landmark','boat']);
 export const WALKABLE_TERRAIN=new Set([T.SAND,T.GRASS,T.DARKGRASS,T.FOREST,T.DIRT,T.SNOW,T.ICE,T.ROCK]);
 
 export function tileWalkable(world,x,y){
@@ -91,7 +91,8 @@ const SIDE_W2=frame([
 export const CHARACTER_SHEET={
  down:[DOWN_IDLE,DOWN_W1,DOWN_W2],up:[UP_IDLE,DOWN_W1.map(r=>r),DOWN_W2.map(r=>r)],
  right:[SIDE_IDLE,SIDE_W1,SIDE_W2],left:[SIDE_IDLE,SIDE_W1,SIDE_W2]};
-export function drawCharacter(ctx,px,py,P,dir='down',frame=0,moving=false){
+export function drawCharacter(ctx,px,py,P,dir='down',frame=0,moving=false,look=null){
+ const pal=look?{...PAL,C:look.cloak,c:look.cloakD,H:look.hair,S:look.skin,O:look.hat}:PAL;
  // px,py = feet centre in tile coords; sprite is 1 tile wide, 1 tile tall, feet at py
  const frames=CHARACTER_SHEET[dir]||CHARACTER_SHEET.down;
  const rows=moving?frames[1+(Math.floor(frame/9)%2)]:frames[0];
@@ -99,6 +100,6 @@ export function drawCharacter(ctx,px,py,P,dir='down',frame=0,moving=false){
  ctx.fillStyle='rgba(18,38,24,.32)';
  ctx.fillRect(ox+3*u,oy+15*u,10*u,1.6*u);
  for(let y=0;y<16;y++){const row=rows[y];
-  for(let x=0;x<16;x++){const ch=row[dir==='left'?15-x:x];if(ch==='.'||!PAL[ch])continue;
-   ctx.fillStyle=PAL[ch];ctx.fillRect(ox+x*u,oy+y*u,u+0.012,u+0.012)}}
+  for(let x=0;x<16;x++){const ch=row[dir==='left'?15-x:x];if(ch==='.'||!pal[ch])continue;
+   ctx.fillStyle=pal[ch];ctx.fillRect(ox+x*u,oy+y*u,u+0.012,u+0.012)}}
 }
